@@ -9,7 +9,7 @@ sec.innerHTML = '<div class="gv"><div><div class="pl"><span id="oTop"></span><sp
   '<div class="ctl"><button id="oFirst" aria-label="Na začátek">⏮</button><button id="oPrev" aria-label="Předchozí tah">◀</button><button id="oNext" aria-label="Další tah">▶</button><button id="oLast" aria-label="Na konec větve">⏭</button><button id="oFlip" aria-label="Otočit šachovnici">⇅</button></div>' +
   '<p class="small muted" id="oEval" style="margin:8px 2px 0;min-height:1.5em"></p></div>' +
   '<div class="side"><div class="card ghead"><div class="muted small" id="oCrumb">Škola zahájení</div><h2 id="oTitle">Tvůj repertoár</h2><div class="muted small" id="oSub"></div></div>' +
-  '<div class="card" id="oCard"><div class="tabs" role="tablist" id="oTabs" hidden><button data-t="tree">Strom</button><button data-t="guide">Průvodce</button><button data-t="traps">Pasti</button></div><div class="pane" id="oPane"></div></div><div class="card" id="oTutor"></div></div></div>';
+  '<div class="card" id="oCard"><div class="tabs" role="tablist" id="oTabs" hidden><button data-t="ideas">Myšlenky</button><button data-t="tree">Strom</button><button data-t="guide">Průvodce</button><button data-t="traps">Pasti</button></div><div class="pane" id="oPane"></div></div><div class="card" id="oTutor"></div></div></div>';
 document.querySelector('main').appendChild(sec);
 const $ = s => sec.querySelector(s);
 
@@ -98,9 +98,9 @@ function knowledge() {
 }
 const tutor = A.Tutor($('#oTutor'), () => {
   const pos = curPos();
-  const secret = S.mode === 'drill' || (S.mode === 'trap' && !S.trap.done);
+  const secret = S.mode === 'drill' || (S.mode === 'trap' && !S.trap.done) || (S.mode === 'open' && S.tab === 'ideas' && S.story && !S.story.solved);
   return { pos, ply: 1, openingEnd: 99, title: S.op ? 'Škola zahájení: ' + S.op.name : 'Škola zahájení',
-    desc: S.mode === 'drill' ? 'Žák opakuje větev zpaměti.' : S.mode === 'trap' ? 'Žák řeší past: ' + S.trap.t.title + '.' : 'Žák prochází repertoár a ptá se trenéra.',
+    desc: S.mode === 'open' && S.tab === 'ideas' && S.story && S.story.op === S.op ? 'Žák prochází myšlenky zahájení, krok „' + IDEAS[S.op.id][S.story.i].t + '“: ' + (IDEAS[S.op.id][S.story.i].txt || IDEAS[S.op.id][S.story.i].quiz.ask) + (IDEAS[S.op.id][S.story.i].quiz && !S.story.solved ? ' (Žák řeší otázku, neprozrazuj odpověď.)' : '') : S.mode === 'drill' ? 'Žák opakuje větev zpaměti.' : S.mode === 'trap' ? 'Žák řeší past: ' + S.trap.t.title + '.' : 'Žák prochází repertoár a ptá se trenéra.',
     moves: curMovesText(), comment: S.mode === 'open' && S.node && !S.off.length && !S.plan ? S.node.comment : '', secret, shapes: [], knowledge: knowledge(),
     onSave: S.mode === 'open' ? (q, a) => { const k = posKey(pos); (A.P.notes[k] = A.P.notes[k] || []).push({ q, a, d: A.todayKey() }); A.save(); if (S.mode === 'open' && S.tab === 'tree') renderOpen(); A.toast('Uloženo k pozici.'); } : null };
 }, () => board);
@@ -126,8 +126,9 @@ function setTabs(on) {
   $('#oTabs').querySelectorAll('button').forEach(b => { b.classList.toggle('on', b.dataset.t === S.tab); b.setAttribute('aria-selected', b.dataset.t === S.tab); });
   $('#oTabs').querySelector('[data-t="traps"]').hidden = !(S.op && S.op.traps && S.op.traps.length);
   $('#oTabs').querySelector('[data-t="guide"]').hidden = !(S.op && S.op.guide);
+  $('#oTabs').querySelector('[data-t="ideas"]').hidden = !(S.op && IDEAS[S.op.id]);
 }
-$('#oTabs').querySelectorAll('button').forEach(b => b.onclick = () => { S.tab = b.dataset.t; S.plan = null; S.evalMsg = ''; renderOpen(); });
+$('#oTabs').querySelectorAll('button').forEach(b => b.onclick = () => { S.tab = b.dataset.t; S.plan = null; S.evalMsg = ''; if (S.tab === 'ideas') { storyGo(S.story && S.story.op === S.op ? S.story.i : 0, true); return; } renderOpen(); });
 
 /* ---------- list ---------- */
 function opStats(o) {
@@ -161,8 +162,8 @@ function opRow(o) {
 
 /* ---------- opening (tree / guide / traps) ---------- */
 function openOp(o, opt = {}) {
-  S.mode = 'open'; S.op = o; S.off = []; S.plan = null; S.evalMsg = ''; S.tab = 'tree'; S.orient = o.side; S.focus = opt.focus || null;
-  S.node = opt.focus ? o.root : o.startNode; tutor.reset(); if (window.Engine) Engine.boot(); renderOpen();
+  S.mode = 'open'; S.op = o; S.off = []; S.plan = null; S.evalMsg = ''; S.tab = !opt.focus && IDEAS[o.id] ? 'ideas' : 'tree'; S.orient = o.side; S.focus = opt.focus || null;
+  S.node = opt.focus ? o.root : o.startNode; tutor.reset(); if (window.Engine) Engine.boot(); if (S.tab === 'ideas') { storyGo(S.story && S.story.op === o ? S.story.i : 0, true); } else renderOpen();
   if (opt.focus) A.toast('Projdi větev šipkou ▶ nebo táhni sám.');
 }
 function focusChild(n) {
@@ -170,6 +171,7 @@ function focusChild(n) {
   return n.children[0] || null;
 }
 function step(d) {
+  if (S.mode === 'open' && S.tab === 'ideas' && S.story) { const n = IDEAS[S.op.id].length; storyGo(d === -2 ? 0 : d === 2 ? n - 1 : Math.max(0, Math.min(n - 1, S.story.i + d))); return; }
   if (S.mode !== 'open' || S.tab !== 'tree') return;
   S.plan = null; S.evalMsg = '';
   if (S.off.length) { if (d < 0) S.off = d === -2 ? [] : S.off.slice(0, -1); renderOpen(); return; }
@@ -217,7 +219,8 @@ function renderOpen() {
   $('#oCrumb').innerHTML = '<a href="#zahajeni" id="oHome">Škola zahájení</a> · ' + (o.side === 'w' ? 'za bílé' : 'za černé');
   $('#oHome').onclick = e => { e.preventDefault(); renderList(); };
   $('#oTitle').textContent = o.name;
-  $('#oSub').textContent = S.tab === 'tree' ? (S.focus && CH[S.focus] ? 'Procházíš větev „' + CH[S.focus].name + '“. ' : '') + 'Táhni na šachovnici, klikej na tahy nebo jdi šipkou ▶.' : S.tab === 'guide' ? 'Ideje, plány a typické chyby. Tlačítkem Ukázat se pozice objeví na šachovnici.' : 'Najdi tah, který past vyřeší.';
+  $('#oSub').textContent = S.tab === 'ideas' ? 'Myšlenky zahájení krok za krokem. Šipky ukazují plány, otázky prověří, jestli jim rozumíš.' : S.tab === 'tree' ? (S.focus && CH[S.focus] ? 'Procházíš větev „' + CH[S.focus].name + '“. ' : '') + 'Táhni na šachovnici, klikej na tahy nebo jdi šipkou ▶.' : S.tab === 'guide' ? 'Ideje, plány a typické chyby. Tlačítkem Ukázat se pozice objeví na šachovnici.' : 'Najdi tah, který past vyřeší.';
+  if (S.tab === 'ideas') return renderIdeas();
   if (S.tab === 'guide') return renderGuide();
   if (S.tab === 'traps') return renderTraps();
   const n = S.node, mineNext = n.pos.turn === o.side;
@@ -253,6 +256,61 @@ function renderOpen() {
   $('#oBack').onclick = renderList;
   const c = $('#oPane .mv.cur'), box = $('#oPane .moves');
   if (c && box) box.scrollTop = Math.max(0, c.offsetTop - box.offsetTop - box.clientHeight / 2);
+}
+/* ---------- ideas: story mode ---------- */
+const IDEAS = window.IDEAS || {};
+let storyTimer = 0;
+function storyGo(i, instant) {
+  const steps = IDEAS[S.op.id], st = steps[i], prev = S.story && S.story.op === S.op ? steps[S.story.i] : null;
+  const r = playMoves(st.moves), lm = r.list[r.list.length - 1];
+  S.story = { op: S.op, i, solved: !st.quiz, tries: 0, msg: '', cls: '' };
+  const full = parseShapeList(st.shapes);
+  S.plan = { pos: r.pos, shapes: [], last: lm ? lm.move : null, story: true };
+  clearTimeout(storyTimer); renderOpen();
+  /* animate the moves that are new since the previous step, then draw the arrows one by one */
+  const pm = prev ? prev.moves.trim() : '', cm = st.moves.trim();
+  let k0 = 0;
+  if (instant) k0 = r.list.length;
+  else if (pm && (cm + ' ').startsWith(pm + ' ')) k0 = pm.split(/\s+/).length;
+  else k0 = 0;
+  k0 = Math.max(k0, r.list.length - 8);
+  const plan = S.plan, frames = [];
+  for (let k = k0; k < r.list.length; k++) frames.push(() => { board.set({ pos: C.apply(r.list[k].before, r.list[k].move), orient: S.orient, last: r.list[k].move, shapes: [], interactive: false }); });
+  for (let k = 1; k <= full.length; k++) frames.push(() => { plan.shapes = full.slice(0, k); board.shapes(plan.shapes); });
+  if (k0 < r.list.length) board.set({ pos: r.list[k0].before, orient: S.orient, last: k0 ? r.list[k0 - 1].move : null, shapes: [], interactive: false });
+  const run = j => { if (S.plan !== plan || j >= frames.length) { if (S.plan === plan) draw(); return; } frames[j](); storyTimer = setTimeout(() => run(j + 1), j < r.list.length - k0 ? 600 : 450); };
+  storyTimer = setTimeout(() => run(0), 250);
+}
+function storyMove(m) {
+  const st = IDEAS[S.op.id][S.story.i], s = S.story;
+  if (!st.quiz || s.solved) { board.shake(); return; }
+  const pos = S.plan.pos, san = C.san(pos, m);
+  const ok = st.quiz.ok.some(x => { const mm = C.parseSan(pos, x); return mm && mm.from === m.from && mm.to === m.to; });
+  if (ok) {
+    s.solved = true; s.cls = 'fb-ok'; s.msg = 'Ano! ' + st.quiz.a;
+    S.plan = { pos: C.apply(pos, m), shapes: parseShapeList(st.quiz.shapes), last: m, story: true, before: pos };
+  } else {
+    s.tries++; s.cls = 'fb-no'; s.msg = san + ' tu není hlavní myšlenka. ' + (s.tries >= 2 ? 'Klidně si ukaž řešení nebo se zeptej trenéra.' : 'Zkus to ještě jednou.'); board.shake();
+  }
+  renderOpen();
+}
+function renderIdeas() {
+  const steps = IDEAS[S.op.id], s = S.story, st = steps[s.i], q = st.quiz;
+  board.set({ pos: S.plan.pos, orient: S.orient, last: S.plan.last, shapes: S.plan.shapes, interactive: !!q && !s.solved });
+  $('#oPane').innerHTML = '<div class="sprog">' + steps.map((x, i) => '<button class="' + (i === s.i ? 'on' : '') + (x.quiz ? ' q' : '') + '" data-si="' + i + '" aria-label="Krok ' + (i + 1) + '">' + (x.quiz ? '?' : i + 1) + '</button>').join('') + '</div>' +
+    '<h3 class="stit">' + esc(st.t) + '</h3>' +
+    (st.txt ? '<p class="stxt">' + esc(st.txt) + '</p>' : '') +
+    (q ? '<p class="note ' + (s.cls || '') + '" style="font-weight:400">' + esc(s.msg || q.ask) + '</p>' + (!s.solved && s.tries >= 1 ? '<button class="btn sm" id="sShow">Ukázat řešení</button>' : '') : '') +
+    '<div class="row" style="margin-top:12px"><button class="btn" id="sPrev"' + (s.i ? '' : ' disabled') + '>◀ Předchozí</button>' +
+    (s.i < steps.length - 1 ? '<button class="btn pri" id="sNext">Další ▶</button>' : '<button class="btn pri" id="sTree">Projít strom tahů</button>') +
+    '<button class="btn" id="sReplay" title="Přehrát znovu">↻</button></div>' +
+    '<p class="small muted" style="margin-top:10px">Zeptej se trenéra: „Proč je tady tenhle plán dobrý?“ nebo „Co když soupeř zahraje něco jiného?“</p>';
+  $('#oPane').querySelectorAll('[data-si]').forEach(b => b.onclick = () => storyGo(+b.dataset.si));
+  $('#sPrev').onclick = () => storyGo(s.i - 1, true);
+  if ($('#sNext')) $('#sNext').onclick = () => storyGo(s.i + 1);
+  if ($('#sTree')) $('#sTree').onclick = () => { S.tab = 'tree'; S.plan = null; renderOpen(); };
+  $('#sReplay').onclick = () => { const keep = s.i; S.story = null; storyGo(keep); };
+  if ($('#sShow')) $('#sShow').onclick = () => { const mm = C.parseSan(S.plan.pos, q.ok[0]); if (mm) { s.tries = 0; storyMove(mm); } };
 }
 function renderGuide() {
   const g = S.op.guide;
@@ -367,6 +425,7 @@ function onMove(m) {
     if (sol.from === m.from && sol.to === m.to) return solveTrap(true);
     s.tries++; s.cls = 'fb-no'; s.msg = C.san(s.pos, m) + ' to není. ' + (s.tries >= 2 ? 'Zkus nápovědu nebo se zeptej lektora.' : 'Hledej šach, braní nebo útok.'); board.shake(); renderTrap(); return;
   }
+  if (S.mode === 'open' && S.tab === 'ideas' && S.story) { storyMove(m); return; }
   if (S.mode === 'open') {
     if (S.tab !== 'tree' || S.plan) { S.tab = 'tree'; S.plan = null; S.node = S.node || S.op.startNode; }
     const pos = curPos();
