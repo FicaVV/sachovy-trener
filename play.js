@@ -204,7 +204,7 @@ async function maybeEngine() {
     const said = cap ? pick(['Ham! Sebral jsem ti ' + ACC[cap[1]] + '. 😋', 'Mňam, ' + KIDNAME[cap[1]] + '! Dávej pozor na figurky!', 'Hehe, ' + KIDNAME[cap[1]] + ' je můj! 😜'])
       : chk ? pick(['Šach! Tvůj král musí utéct! 😮', 'Pozor, šach! Zachraň krále!']) : null;
     if (said) bubble(said);
-    event('Soupeř (ty) zahrál ' + san + (cap ? ' a sebral ' + ACC[cap[1]] : '') + (chk ? ', šach' : '') + '.', !!(cap || chk) || Math.random() < 0.3);
+    event('Soupeř (ty) zahrál ' + san + ' (' + NAME[S.pos.b[r.m.to][1]] + ' na ' + C.sqName(r.m.to) + ')' + (cap ? ' a sebral ' + ACC[cap[1]] : '') + (chk ? ', šach' : '') + '. ' + intent(r.m) + ' Vysvětli dítěti jednoduše, co jsi tím tahem zamýšlel, a ukaž to na šachovnici.', !!(cap || chk) || Math.random() < 0.6);
   } else {
     event('Soupeř (ty) zahrál ' + san + (cap ? ' (bere ' + ACC[cap[1]] + ')' : '') + (chk ? ', šach' : '') + '.', false);
   }
@@ -212,6 +212,13 @@ async function maybeEngine() {
   render();
 }
 const pick = a => a[Math.floor(Math.random() * a.length)];
+/* what the engine's move is aiming at, in words the coach can retell */
+function intent(m) {
+  const p = S.pos, me = S.side, q = p.b[m.to], out = [];
+  for (let t = 0; t < 64; t++) { const x = p.b[t]; if (x && x[0] === me && x[1] !== 'K' && C.attackers(p, t, q[0]).includes(m.to)) out.push(ACC[x[1]] + ' na ' + C.sqName(t)); }
+  const cen = [27, 28, 35, 36].includes(m.to);
+  return (out.length ? 'Tvůj tah napadá žákovu figurku: ' + out.join(', ') + '.' : '') + (cen ? ' Figurka obsadila střed.' : '') + (q[1] === 'K' && Math.abs(m.to - m.from) === 2 ? ' Byla to rošáda.' : '');
+}
 
 function play(m) {
   const by = S.pos.turn, san = C.san(S.pos, m), no = Math.floor(S.hist.length / 2) + 1;

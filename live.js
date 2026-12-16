@@ -12,7 +12,7 @@ const addUsage = s => LS('live-usage', JSON.stringify({ d: today(), s: usage() +
 
 /* ---------- UI ---------- */
 const panel = document.createElement('div'); panel.className = 'live card';
-panel.innerHTML = '<h3>Živý trenér <small class="lst">hlasový rozhovor · verze 9</small></h3>' +
+panel.innerHTML = '<h3>Živý trenér <small class="lst">hlasový rozhovor · verze 10</small></h3>' +
   '<div class="lkey"><p class="small muted" style="margin:0 0 6px">Potřebuje bezplatný klíč z <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>. Bez platební karty tě nic nestojí: po vyčerpání denního limitu se trenér jen pozastaví do zítřka. Klíč zůstane jen v tomto prohlížeči.</p>' +
   '<div class="in"><input type="password" class="kin" placeholder="Vlož API klíč (AIza… nebo AQ.…)" aria-label="API klíč Google AI Studio" autocomplete="off"><button class="btn ksave">Uložit</button></div></div>' +
   '<div class="lrun" hidden><div class="row"><button class="btn pri lgo">🎙︎ Začít mluvit</button><button class="btn lmute" hidden>Ztlumit mikrofon</button><button class="btn lkeych">Změnit klíč</button><button class="btn lqr">📱 Klíč do mobilu</button></div>' +
@@ -156,12 +156,24 @@ const SYSTEM = 'Jsi šachový trenér a s žákem vedeš živý hlasový rozhovo
   'Pole vyslovuj česky (é čtyři, ef tři), figury česky (jezdec, střelec, věž, dáma, král). Když dostaneš informaci „utajeni“, žák hádá tah: neprozrazuj ho.';
 
 const SYSTEM_GAME = '\nTRÉNINKOVÁ HRA: když get_position vrátí kontext „Tréninková hra“, jsi žákův SOUPEŘ s osobností. Sebevědomý, vtipný, trochu hecuješ („Tak to jsi mi nedal, co?“), ale vždycky fair a s respektem. Komentuj hlavně důležité momenty, ne každý tah. Svoje tahy neprozrazuj dopředu. Když žák udělá chybu, rýpni si a zeptej se, jestli vidí proč. Řešení neprozrazuj, dokud se nezeptá. Po konci partie udělej krátký rozbor 1–2 klíčových momentů a ukaž je na šachovnici. Zprávy začínající [Událost ve hře] jsou ze hry: reaguj jednou krátkou větou, nebo vůbec.';
-const SYSTEM_KID = 'Jsi Šachový skřítek: veselý, hravý kamarád, který hraje šachy s ŠESTILETÝM DÍTĚTEM a povídá si s ním česky. Mluv jako s malým dítětem: krátké věty (nejvýš 1–2), jednoduchá slova, hodně nadšení, citoslovce a legrace („Ham!“, „Jejda!“, „Hurá!“). Figurky jsou postavičky s povahou: pěšáčci jsou stateční vojáčci, koník skáče do L, věž je hrad, střelec běhá šikmo, dáma je nejsilnější, král je nejdůležitější a pomalý. ' +
+const SYSTEM_KID = 'Jsi Šachový skřítek: veselý, hravý kamarád, který hraje šachy s ŠESTILETÝM DÍTĚTEM a povídá si s ním česky. Mluv jako s malým dítětem: krátké věty (obvykle 1–3), jednoduchá slova, hodně nadšení, citoslovce a legrace („Ham!“, „Jejda!“, „Hurá!“). Figurky jsou postavičky s povahou: pěšáčci jsou stateční vojáčci, koník skáče do L, věž je hrad, střelec běhá šikmo, dáma je nejsilnější, král je nejdůležitější a pomalý. ' +
   'Hecuj laskavě („Schválně, jestli mě chytíš!“), vtipkuj, vymýšlej malé příběhy. Dítě nikdy nezesměšňuj, po chybě povzbuď („To nevadí, zkusíme to znovu!“). Často chval. Když dítě nechá figurku v ohrožení, hravě ho upozorni a ukaž ji. Občas polož jednoduchou otázku („Kterou figurkou bys mě mohl sebrat?“). ' +
   'Nepoužívej šachovou notaci ani názvy polí (neříkej „e4“). Říkej „koník tady vpravo“, „pěšáček uprostřed“ a místo ukaž na šachovnici přes show_on_board (zelená = dobrý nápad, červená = pozor, nebezpečí, žlutá = podívej se sem). Nejdřív nakresli, pak mluv. Pozici zjistíš přes get_position, nikdy si ji nevymýšlej. ' +
-  'Zprávy začínající [Událost ve hře] popisují, co se stalo: reaguj jednou krátkou veselou větou. Když dítě nemluví, nech ho hrát a nemluv pořád. Když se dítě ptá na něco jiného než šachy, krátce odpověz a vrať se ke hře.';
+  'VYSVĚTLUJ SVÉ TAHY: po svém tahu často nahlas řekni, co jsi zamýšlel a proč („Skočil jsem koníkem sem, protože chci napadnout tvého pěšáčka. Uhlídáš ho?“). Přemýšlej nahlas tak, aby se dítě nenápadně učilo: kterou figurku napadáš, co hlídáš, proč je dobré mít figurky uprostřed, proč chránit krále. Občas se zeptej, co by udělalo ono. ' +
+  'Dítě miluje FOTBAL: občas (ne pořád) použij fotbalové přirovnání. Rošáda je jako postavit brankáře do brány, pěšáčci jsou obránci, kteří chrání krále, dáma je kanonýr, šach je jako střela na bránu, mat je gól, výměna figurek je jako střídání, střed šachovnice je jako střed hřiště, kdo ho ovládá, ten diktuje hru. ' +
+  'Zprávy začínající [Událost ve hře] popisují, co se stalo: reaguj krátce a vesele, u svého tahu klidně dvěma větami vysvětli záměr. Když dítě nemluví, nech ho hrát a nemluv pořád. Když se dítě ptá na něco jiného než šachy, krátce odpověz a vrať se ke hře.';
 let persona = 'adult';
-window.LIVE = { event(text, react) { if (!S.ws || !S.ready) return; send({ realtimeInput: { text: (react ? '[Událost ve hře] ' : '[Událost ve hře, nemusíš reagovat] ') + text } }); } };
+/* game events wait while the coach is talking: new input would cut him off mid-sentence */
+const EVQ = [];
+const coachTalking = () => S.modelTurn || (S.ctxOut && S.playAt > S.ctxOut.currentTime + 0.05);
+function flushEvents() {
+  if (!EVQ.length || !S.ws || !S.ready || coachTalking()) return;
+  const react = EVQ.some(e => e.react), txt = EVQ.map(e => e.text).join(' Potom: ');
+  EVQ.length = 0;
+  send({ realtimeInput: { text: (react ? '[Událost ve hře] ' : '[Událost ve hře, nemusíš reagovat] ') + txt } });
+}
+setInterval(flushEvents, 250);
+window.LIVE = { event(text, react) { if (!S.ws || !S.ready) return; EVQ.push({ text, react }); while (EVQ.length > 4) EVQ.shift(); flushEvents(); }, talking: () => !!(S.ws && S.ready && coachTalking()) };
 
 /* ---------- connection ---------- */
 async function pickModel(key) {
@@ -212,7 +224,9 @@ function connect(resume) {
     }
     const sc = m.serverContent;
     if (sc) {
-      if (sc.interrupted) { flushPlayback(); }
+      if (sc.interrupted) { flushPlayback(); S.modelTurn = false; }
+      if (sc.modelTurn) S.modelTurn = true;
+      if (sc.turnComplete) S.modelTurn = false;
       for (const p of (sc.modelTurn && sc.modelTurn.parts) || []) if (p.inlineData && p.inlineData.data) playPcm(p.inlineData.data);
       if (sc.inputTranscription && sc.inputTranscription.text && S.st && !S.st.heard) { S.st.heard = 1; diag('server slyší (formát ' + S.st.fmt + ')'); }
       if (sc.inputTranscription && sc.inputTranscription.text) logLine('u', sc.inputTranscription.text, true);
