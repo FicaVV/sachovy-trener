@@ -137,8 +137,8 @@ st.textContent = '.prg{display:grid;grid-template-columns:repeat(auto-fit,minmax
 document.head.appendChild(st);
 
 function radar() {
-  const svg = $('#radar'), W = svg.clientWidth || 340, H = Math.min(W, 380), cx = W / 2, cy = H / 2, R = Math.min(W, H) / 2 - 62;
-  svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H); svg.setAttribute('height', H);
+  const svg = $('#radar'), cw = svg.clientWidth || 340, W = Math.max(cw, 460), H = Math.min(W, 380), cx = W / 2, cy = H / 2, R = Math.min(W, H) / 2 - (cw < 600 ? 105 : 62);
+  svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H); svg.setAttribute('height', Math.round(H * cw / W));
   const pr = A.P.profile, cur = pr ? pr.scores : null, hist = pr ? pr.history || [] : [], prev = hist.length > 1 ? hist[hist.length - 2].scores : null;
   const pt = (i, v) => { const a = -Math.PI / 2 + i * 2 * Math.PI / AX.length; return [cx + Math.cos(a) * R * v / 100, cy + Math.sin(a) * R * v / 100]; };
   let h = '';
@@ -146,7 +146,7 @@ function radar() {
   AX.forEach(([k, n], i) => {
     const [x, y] = pt(i, 100), [lx, ly] = pt(i, 122), v = cur ? cur[k] : null;
     h += '<line x1="' + cx + '" y1="' + cy + '" x2="' + x + '" y2="' + y + '" stroke="var(--line)"/>';
-    h += '<text x="' + lx + '" y="' + ly + '" font-size="12" text-anchor="' + (Math.abs(lx - cx) < 8 ? 'middle' : lx < cx ? 'end' : 'start') + '" dominant-baseline="middle" fill="var(--muted)">' + esc(n) + (v != null ? ' ' + v : ' –') + '</text>';
+    h += '<text x="' + lx + '" y="' + ly + '" font-size="' + (cw < W ? 14 : 12) + '" text-anchor="' + (Math.abs(lx - cx) < 8 ? 'middle' : lx < cx ? 'end' : 'start') + '" dominant-baseline="middle" fill="var(--muted)">' + esc(n) + (v != null ? ' ' + v : ' –') + '</text>';
   });
   const poly = (sc, style) => sc ? '<polygon points="' + AX.map(([k], i) => pt(i, sc[k] == null ? 0 : sc[k]).join(',')).join(' ') + '" ' + style + '/>' : '';
   h += poly(prev, 'fill="none" stroke="var(--muted)" stroke-dasharray="4 4"');
