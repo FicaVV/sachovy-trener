@@ -12,7 +12,7 @@ const addUsage = s => LS('live-usage', JSON.stringify({ d: today(), s: usage() +
 
 /* ---------- UI ---------- */
 const panel = document.createElement('div'); panel.className = 'live card';
-panel.innerHTML = '<h3>Živý trenér <small class="lst">hlasový rozhovor · verze 7</small></h3>' +
+panel.innerHTML = '<h3>Živý trenér <small class="lst">hlasový rozhovor · verze 8</small></h3>' +
   '<div class="lkey"><p class="small muted" style="margin:0 0 6px">Potřebuje bezplatný klíč z <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>. Bez platební karty tě nic nestojí: po vyčerpání denního limitu se trenér jen pozastaví do zítřka. Klíč zůstane jen v tomto prohlížeči.</p>' +
   '<div class="in"><input type="password" class="kin" placeholder="Vlož API klíč (AIza… nebo AQ.…)" aria-label="API klíč Google AI Studio" autocomplete="off"><button class="btn ksave">Uložit</button></div></div>' +
   '<div class="lrun" hidden><div class="row"><button class="btn pri lgo">🎙︎ Začít mluvit</button><button class="btn lmute" hidden>Ztlumit mikrofon</button><button class="btn lkeych">Změnit klíč</button><button class="btn lqr">📱 Klíč do mobilu</button></div>' +
@@ -97,7 +97,7 @@ function describe(pos) {
 let demoSnap = null;
 const TOOLS = [
   { name: 'get_position', description: 'Vrátí aktuální pozici na šachovnici, kterou žák vidí: FEN, kdo je na tahu, rozmístění figur, tahy partie, název zahájení, komentář kurzu a legální tahy. Zavolej před každou odpovědí o konkrétní pozici a vždy, když žák řekne, že táhl nebo že se něco změnilo.' },
-  { name: 'show_on_board', description: 'Nakreslí na šachovnici šipky a zvýrazní pole. Používej průběžně při vysvětlování, ideálně ve chvíli, kdy o daném místě mluvíš. Barvy: green = plán/dobrý tah, red = hrozba/slabina, blue = alternativa, yellow = klíčové pole. Nejvýš 6 tvarů, každé volání nahradí předchozí.', parameters: { type: 'object', properties: { arrows: { type: 'array', items: { type: 'object', properties: { from: { type: 'string' }, to: { type: 'string' }, color: { type: 'string' } }, required: ['from', 'to'] } }, squares: { type: 'array', items: { type: 'object', properties: { square: { type: 'string' }, color: { type: 'string' } }, required: ['square'] } } } } },
+  { name: 'show_on_board', description: 'Nakreslí na šachovnici šipky a zvýrazní pole. Používej průběžně při vysvětlování, ideálně ve chvíli, kdy o daném místě mluvíš. Barvy: green = plán/dobrý tah, red = hrozba/slabina, blue = alternativa, yellow = klíčové pole. Nejvýš 8 tvarů, každé volání nahradí předchozí. Volej vždy dřív, než o daném místě začneš mluvit.', parameters: { type: 'object', properties: { arrows: { type: 'array', items: { type: 'object', properties: { from: { type: 'string' }, to: { type: 'string' }, color: { type: 'string' } }, required: ['from', 'to'] } }, squares: { type: 'array', items: { type: 'object', properties: { square: { type: 'string' }, color: { type: 'string' } }, required: ['square'] } } } } },
   { name: 'try_line', description: 'Ověří legalitu varianty v SAN (anglická písmena N,B,R,Q,K) od aktuální pozice. Každou konkrétní variantu, kterou chceš doporučit, nejdřív ověř.', parameters: { type: 'object', properties: { moves: { type: 'array', items: { type: 'string' } } }, required: ['moves'] } },
   { name: 'play_line', description: 'Přehraje variantu tah po tahu na šachovnici (asi 1 tah za sekundu), aby ji žák viděl. Tahy v SAN od aktuální pozice, nejvýš 10. Po skončení se šachovnice za 4 s vrátí na původní pozici.', parameters: { type: 'object', properties: { moves: { type: 'array', items: { type: 'string' } } }, required: ['moves'] } },
   { name: 'engine_eval', description: 'Stockfish: hodnocení pozice po zadaných tazích (prázdný seznam = aktuální pozice), 3 nejlepší pokračování v SAN a hodnocení v pěšcích z pohledu bílého. Použij, když si nejsi jistý.', parameters: { type: 'object', properties: { moves: { type: 'array', items: { type: 'string' } } } } }
@@ -113,7 +113,7 @@ async function runTool(name, args) {
     const ok = s => /^[a-h][1-8]$/.test(s || ''), cc = x => ({ green: 'g', red: 'r', blue: 'b', yellow: 'y' }[x] || 'g'), sh = [];
     for (const a of args.arrows || []) if (ok(a.from) && ok(a.to)) sh.push({ type: 'arrow', from: C.sqIdx(a.from), to: C.sqIdx(a.to), color: cc(a.color) });
     for (const q of args.squares || []) if (ok(q.square)) sh.push({ type: 'square', sq: C.sqIdx(q.square), color: cc(q.color) });
-    c.board.shapes(sh.slice(-6)); return { ok: true };
+    S.drew = true; c.board.shapes(sh.slice(-8)); return { ok: true };
   }
   if (name === 'try_line') { const r = walk(pos, args.moves); return r.ok ? { ok: true, played: r.played, fenPo: C.fen(r.p), sach: C.inCheck(r.p, r.p.turn) } : { ok: false, played: r.played, nelegalni: r.illegal, legalniTady: r.legalHere }; }
   if (name === 'play_line') {
@@ -132,9 +132,27 @@ async function runTool(name, args) {
   return { error: 'neznámý nástroj' };
 }
 
+/* fallback: squares the coach names aloud get highlighted when he did not draw them himself */
+const SPF = { 'á': 'a', 'bé': 'b', 'be': 'b', 'cé': 'c', 'ce': 'c', 'dé': 'd', 'é': 'e', 'ef': 'f', 'gé': 'g', 'ge': 'g', 'há': 'h' };
+const SPN = [[/^jedn/, 1], [/^(dva|dvě|dvojk)/, 2], [/^(tři|trojk)/, 3], [/^(čtyř|čtyr)/, 4], [/^pět/, 5], [/^šest/, 6], [/^sedm/, 7], [/^osm/, 8]];
+function squaresIn(t) {
+  const out = [], low = t.toLowerCase();
+  for (const m of low.matchAll(/(?<![\p{L}\d])([a-h])\s?([1-8])(?![\p{L}\d])/gu)) out.push(m[1] + m[2]);
+  for (const m of low.matchAll(/(?<![\p{L}\d])(á|bé|be|cé|ce|dé|é|ef|gé|ge|há)[\s-]+(\p{L}+)/gu)) { const n = SPN.find(([r]) => r.test(m[2])); if (n) out.push(SPF[m[1]] + n[1]); }
+  return out;
+}
+function autoMark(text) {
+  const c = ctxNow(); if (!c || S.drew || c.secret || demoSnap) return;
+  S.said = (S.said || '') + text;
+  const sq = [...new Set(squaresIn(S.said))].slice(-6); if (!sq.length) return;
+  const k = sq.join(); if (k === S.autoK) return; S.autoK = k;
+  c.board.shapes(sq.map(q => ({ type: 'square', sq: C.sqIdx(q), color: 'y' })));
+}
 const SYSTEM = 'Jsi šachový trenér a s žákem vedeš živý hlasový rozhovor v češtině, jako by sis s ním povídal u šachovnice. Mluv přirozeně, česky, krátce (obvykle 1–4 věty), nech žáka mluvit a ptej se ho. Žák hraje na Lichessu rapid kolem 2100–2200, taktiku zvládá; za černé hraje francouzskou a slovanskou obranu, za bílé 1.e4. Chce hlavně rozumět idejím a plánům.\n' +
   'Šachovnici vidí žák, ty ji znáš jen přes nástroj get_position: zavolej ho, než začneš mluvit o pozici, a znovu, kdykoli žák řekne, že táhl, nebo když dostaneš zprávu, že se pozice změnila. Nikdy si pozici nedomýšlej.\n' +
-  'Při vysvětlování průběžně kresli přes show_on_board (šipky plánů, ohrožená pole) přesně ve chvíli, kdy o nich mluvíš. Variantu ukazuj přes play_line. Konkrétní varianty ověřuj přes try_line, hodnocení přes engine_eval. Netvrď nic, co nemáš ověřené.\n' +
+  'NEJDŮLEŽITĚJŠÍ PRAVIDLO: žák musí všechno, o čem mluvíš, VIDĚT na šachovnici. Než vyslovíš jakékoli pole, figuru na konkrétním poli, tah, vazbu, napadení, hrozbu, slabé pole, diagonálu, sloupec, pěšcový řetěz nebo plán, NEJDŘÍV zavolej show_on_board a teprve potom o tom mluv. Platí to pro každou odpověď, i pro krátkou. Když přejdeš k dalšímu místu, zavolej show_on_board znovu. ' +
+  'Jak kreslit: tah nebo plán = zelená šipka; hrozba, napadení = červená šipka od útočníka k cíli; vazba = červená šipka od vázající figury přes vázanou figuru až ke králi nebo dámě za ní, vázaná figura červeně podbarvená; slabé nebo klíčové pole = žluté pole; alternativa = modrá. Diagonálu nebo sloupec ukaž šipkou po celé délce.\n' +
+  'Variantu ukazuj přes play_line. Konkrétní varianty ověřuj přes try_line, hodnocení přes engine_eval. Netvrď nic, co nemáš ověřené.\n' +
   'Pole vyslovuj česky (é čtyři, ef tři), figury česky (jezdec, střelec, věž, dáma, král). Když dostaneš informaci „utajeni“, žák hádá tah: neprozrazuj ho.';
 
 /* ---------- connection ---------- */
@@ -187,8 +205,8 @@ function connect(resume) {
       for (const p of (sc.modelTurn && sc.modelTurn.parts) || []) if (p.inlineData && p.inlineData.data) playPcm(p.inlineData.data);
       if (sc.inputTranscription && sc.inputTranscription.text && S.st && !S.st.heard) { S.st.heard = 1; diag('server slyší (formát ' + S.st.fmt + ')'); }
       if (sc.inputTranscription && sc.inputTranscription.text) logLine('u', sc.inputTranscription.text, true);
-      if (sc.outputTranscription && sc.outputTranscription.text) logLine('a', sc.outputTranscription.text, true);
-      if (sc.turnComplete) { lastU = null; lastA = null; }
+      if (sc.outputTranscription && sc.outputTranscription.text) { logLine('a', sc.outputTranscription.text, true); autoMark(sc.outputTranscription.text); }
+      if (sc.turnComplete || sc.interrupted) { lastU = null; lastA = null; S.drew = false; S.said = ''; S.autoK = ''; }
     }
     if (m.toolCall) {
       const out = [];
