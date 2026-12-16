@@ -12,10 +12,10 @@ const addUsage = s => LS('live-usage', JSON.stringify({ d: today(), s: usage() +
 
 /* ---------- UI ---------- */
 const panel = document.createElement('div'); panel.className = 'live card';
-panel.innerHTML = '<h3>Živý trenér <small class="lst">hlasový rozhovor · verze 10</small></h3>' +
+panel.innerHTML = '<h3>Živý trenér <small class="lst">hlasový rozhovor · verze 11</small></h3>' +
   '<div class="lkey"><p class="small muted" style="margin:0 0 6px">Potřebuje bezplatný klíč z <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>. Bez platební karty tě nic nestojí: po vyčerpání denního limitu se trenér jen pozastaví do zítřka. Klíč zůstane jen v tomto prohlížeči.</p>' +
   '<div class="in"><input type="password" class="kin" placeholder="Vlož API klíč (AIza… nebo AQ.…)" aria-label="API klíč Google AI Studio" autocomplete="off"><button class="btn ksave">Uložit</button></div></div>' +
-  '<div class="lrun" hidden><div class="row"><button class="btn pri lgo">🎙︎ Začít mluvit</button><button class="btn lmute" hidden>Ztlumit mikrofon</button><button class="btn lkeych">Změnit klíč</button><button class="btn lqr">📱 Klíč do mobilu</button></div>' +
+  '<div class="lrun" hidden><div class="row"><button class="btn pri lgo">🎙︎ Začít mluvit</button><button class="btn lmute" hidden>Ztlumit mikrofon</button><button class="btn lwarm" title="Desetiminutová lekce s trenérem">🏋️ Rozcvička</button><button class="btn lkeych">Změnit klíč</button><button class="btn lqr">📱 Klíč do mobilu</button></div>' +
   '<div class="lqrbox" hidden><p class="small">Naskenuj kód fotoaparátem mobilu. Otevře se trenér a klíč se tam uloží. <b>Kód obsahuje tvůj klíč, nefoť ho a nikomu neukazuj.</b></p><div class="lqrimg"></div><button class="btn lqrx">Zavřít</button></div>' +
   '<label class="lmicw small muted" hidden>Mikrofon: <select class="lmic" aria-label="Vyber mikrofon"></select></label>' +
   '<div class="lmeter"><i></i></div><p class="lstat small muted" aria-live="polite"></p><div class="llog"></div></div><details class="ldiag small muted"><summary>Diagnostika</summary><pre></pre></details>';
@@ -100,10 +100,11 @@ const TOOLS = [
   { name: 'show_on_board', description: 'Nakreslí na šachovnici šipky a zvýrazní pole. Používej průběžně při vysvětlování, ideálně ve chvíli, kdy o daném místě mluvíš. Barvy: green = plán/dobrý tah, red = hrozba/slabina, blue = alternativa, yellow = klíčové pole. Nejvýš 8 tvarů, každé volání nahradí předchozí. Volej vždy dřív, než o daném místě začneš mluvit.', parameters: { type: 'object', properties: { arrows: { type: 'array', items: { type: 'object', properties: { from: { type: 'string' }, to: { type: 'string' }, color: { type: 'string' } }, required: ['from', 'to'] } }, squares: { type: 'array', items: { type: 'object', properties: { square: { type: 'string' }, color: { type: 'string' } }, required: ['square'] } } } } },
   { name: 'try_line', description: 'Ověří legalitu varianty v SAN (anglická písmena N,B,R,Q,K) od aktuální pozice. Každou konkrétní variantu, kterou chceš doporučit, nejdřív ověř.', parameters: { type: 'object', properties: { moves: { type: 'array', items: { type: 'string' } } }, required: ['moves'] } },
   { name: 'play_line', description: 'Přehraje variantu tah po tahu na šachovnici (asi 1 tah za sekundu), aby ji žák viděl. Tahy v SAN od aktuální pozice, nejvýš 10. Po skončení se šachovnice za 4 s vrátí na původní pozici.', parameters: { type: 'object', properties: { moves: { type: 'array', items: { type: 'string' } } }, required: ['moves'] } },
+  { name: 'open_section', description: 'Přepne aplikaci do jiné části. myslenky = otázka z myšlenek zahájení k zopakování, hadanka = taktická hádanka, koncovka = koncovka dne, hra = tréninková hra, zahajeni = repertoár, dnes = denní plán. Použij při rozcvičce nebo když o to žák požádá.', parameters: { type: 'object', properties: { section: { type: 'string', enum: ['myslenky', 'hadanka', 'koncovka', 'hra', 'zahajeni', 'dnes'] } }, required: ['section'] } },
   { name: 'engine_eval', description: 'Stockfish: hodnocení pozice po zadaných tazích (prázdný seznam = aktuální pozice), 3 nejlepší pokračování v SAN a hodnocení v pěšcích z pohledu bílého. Použij, když si nejsi jistý.', parameters: { type: 'object', properties: { moves: { type: 'array', items: { type: 'string' } } } } }
 ];
 async function runTool(name, args) {
-  const c = ctxNow(); if (!c) return { error: 'šachovnice není vidět' };
+  const c = ctxNow(); if (!c && name !== 'open_section') return { error: 'šachovnice není vidět' };
   const pos = c.pos;
   if (name === 'get_position') {
     const legal = C.legal(pos).map(m => C.san(pos, m));
@@ -121,6 +122,15 @@ async function runTool(name, args) {
     const b = c.board, s0 = b.state, snap = demoSnap = { pos: s0.pos, orient: s0.orient, last: s0.last, shapes: s0.shapes, interactive: s0.interactive };
     (async () => { let p = pos; for (const m of r.ms) { await new Promise(x => setTimeout(x, 1000)); if (demoSnap !== snap) return; p = C.apply(p, m); b.set({ pos: p, last: m, shapes: [], interactive: false, orient: snap.orient }); } await new Promise(x => setTimeout(x, 4000)); if (demoSnap === snap) { b.set(snap); demoSnap = null; } })();
     return { ok: true, played: r.played };
+  }
+  if (name === 'open_section') {
+    const V = window.APPVIEWS || {}, sct = args.section;
+    if (sct === 'myslenky' && V.zahajeni && V.zahajeni.startIdeas) V.zahajeni.startIdeas();
+    else if (sct === 'hadanka') location.hash = '#hadanky';
+    else if (sct === 'koncovka' && V.koncovky) { const k = V.koncovky.nextId(); V.koncovky.open(k < 0 ? 0 : k); }
+    else location.hash = '#' + ({ hra: 'hra', zahajeni: 'zahajeni', dnes: 'dnes' }[sct] || 'dnes');
+    await new Promise(r => setTimeout(r, 900));
+    const c2 = ctxNow(); return { ok: true, nyniVidi: c2 ? c2.title : '?', poznamka: 'Zavolej get_position, ať víš, co žák vidí.' };
   }
   if (name === 'engine_eval') {
     const r = walk(pos, args.moves || []); if (!r.ok) return { ok: false, nelegalni: r.illegal };
@@ -221,7 +231,8 @@ function connect(resume) {
     if (m.error || m.status) diag('server: ' + JSON.stringify(m.error || m.status).slice(0, 300));
     if (m.setupComplete) {
       S.ready = true; S.retry = 0; status('Poslouchám. Mluv normálně, klidně mu skoč do řeči.');
-      if (!resume) send({ realtimeInput: { text: 'Žák právě zapnul hlasový rozhovor. Podívej se na pozici (get_position) a krátce ho česky pozdrav jednou větou, co na šachovnici vidíš.' } });
+      if (!resume && S.intro) { const t = S.intro; S.intro = null; send({ realtimeInput: { text: t } }); }
+      else if (!resume) send({ realtimeInput: { text: 'Žák právě zapnul hlasový rozhovor. Podívej se na pozici (get_position) a krátce ho česky pozdrav jednou větou, co na šachovnici vidíš.' } });
     }
     const sc = m.serverContent;
     if (sc) {
@@ -346,6 +357,16 @@ function stop() {
   $('.lgo').textContent = '🎙︎ Začít mluvit'; $('.lgo').classList.remove('on'); $('.lmute').hidden = true; S.muted = false; $('.lmute').textContent = 'Ztlumit mikrofon';
   const m = Math.round(usage() / 60); status('Rozhovor ukončen. Dnes celkem ' + m + ' min.');
 }
+const WARM = '[Rozcvička] Žák chce desetiminutovou hlasovou rozcvičku. Veď ji jako trenér, svižně a s chutí, ve třech částech: ' +
+  '1) MYŠLENKA ZAHÁJENÍ: zavolej open_section s myslenky, pak get_position, a polož žákovi otázku k té pozici (odpověď neprozrazuj; žák může tah zahrát na šachovnici). Po odpovědi krátce vysvětli plán a nakresli ho. ' +
+  '2) HÁDANKA: open_section s hadanka, get_position, nech žáka hledat, napovídej jen otázkami. ' +
+  '3) KONCOVKA: open_section s koncovka, get_position, řekni jednou dvěma větami hlavní techniku a nech ho hrát, průběžně komentuj. ' +
+  'Mezi částmi krátce shrň, co si má zapamatovat. Na konci dej jedno doporučení na zítra. Teď žáka krátce pozdrav a začni první částí.';
+$('.lwarm').onclick = () => {
+  if (S.ws && S.ready) { send({ realtimeInput: { text: WARM } }); return; }
+  S.intro = WARM; if (!S.mic) start().catch(e => status('Chyba při startu: ' + (e && e.message || e)));
+};
+window.LIVE.warmup = () => { if (!LS('gemini-key')) { showKey(true); status('Pro rozcvičku vlož nejdřív klíč.'); return; } $('.lwarm').click(); };
 $('.lgo').onclick = () => { if (S.mic) stop(); else start().catch(e => { $('.lgo').disabled = false; status('Chyba při startu: ' + (e && e.message || e)); }); };
 $('.lmute').onclick = () => { S.muted = !S.muted; $('.lmute').textContent = S.muted ? 'Zapnout mikrofon' : 'Ztlumit mikrofon'; status(S.muted ? 'Mikrofon ztlumen.' : 'Poslouchám.'); };
 window.addEventListener('pagehide', () => { if (S.mic) stop(); });

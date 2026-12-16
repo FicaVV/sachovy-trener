@@ -597,7 +597,10 @@ window.APPVIEWS.zahajeni = {
   render: () => { if (S.mode === 'drill' && S.drill) renderDrill(); else if (S.mode === 'trap') renderTrap(); else if (S.mode === 'open') renderOpen(); else renderList(); },
   dueCount: () => dueIds().length,
   ideasDue: () => ideasDue().length,
-  startIdeas: () => { location.hash = '#zahajeni'; setTimeout(() => { S.review = ideasDue(); S.reviewDone = 0; nextReview(); }, 50); },
+  startIdeas: () => { location.hash = '#zahajeni'; setTimeout(() => {
+    let q = ideasDue();
+    if (!q.length) { const all = []; for (const [id, st] of Object.entries(IDEAS)) if (OPS_BY_ID[id]) st.forEach((x, i) => { if (x.quiz) all.push(id + ':' + i); }); q = [all[Math.floor(Math.random() * all.length)]]; }
+    S.review = q; S.reviewDone = 0; nextReview(); }, 50); },
   startDue: () => { location.hash = '#zahajeni'; setTimeout(() => { const d = dueIds(); if (d.length) startDrill(d); else { const nw = newIds(); if (nw.length) openOp(CH[nw[0]].op, { focus: nw[0] }); } }, 50); }
 };
 }

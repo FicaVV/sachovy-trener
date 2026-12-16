@@ -38,6 +38,8 @@ function renderDnes() {
   ];
   $d('#dnTasks').innerHTML = tasks.map((t, i) => '<div class="card task' + (done[t[0]] ? ' done' : '') + '"><span class="ck">' + (done[t[0]] ? '✓' : i + 1) + '</span><div><h3>' + esc(t[1]) + '</h3><p>' + esc(t[2]) + '</p></div><button class="btn' + (done[t[0]] ? '' : ' pri') + '" data-t="' + i + '">' + esc(t[3]) + '</button></div>').join('');
   $d('#dnTasks').querySelectorAll('button').forEach(b => b.onclick = () => tasks[+b.dataset.t][4]());
+  $d('#dnTasks').insertAdjacentHTML('beforeend', '<div class="card task"><span class="ck" style="border-color:var(--green);color:var(--green)">🏋️</span><div><h3>Hlasová rozcvička s trenérem</h3><p>10 minut: myšlenka ze zahájení, hádanka a koncovka. Trenér tě provede hlasem.</p></div><button class="btn" id="dnWarm">Začít</button></div>');
+  $d('#dnWarm').onclick = () => { location.hash = '#zahajeni'; setTimeout(() => window.LIVE && window.LIVE.warmup && window.LIVE.warmup(), 900); };
   const st2 = Object.values(A.P.studied).filter(Boolean).length, rl = window.REPERTOIRE.lines.length, rk = window.REPERTOIRE.lines.filter(l => (A.P.rep[l.id] || {}).box >= 3).length, es = E.filter(x => (A.P.end[x.id] || {}).solved).length;
   $d('#dnSchools').innerHTML = [['#domu', 'Staří mistři', '13 slavných partií od Anderssena po Fischera. Prostudováno ' + st2 + '/13.'], ['#zahajeni', 'Škola zahájení', 'Tvůj repertoár s opakováním zpaměti. Zvládnuto ' + rk + '/' + rl + ' větví.'], ['#koncovky', 'Škola koncovek', 'Dohrávání pozic proti enginu. Zvládnuto ' + es + '/' + E.length + '.']]
     .map(x => '<a class="card" href="' + x[0] + '"><h3>' + esc(x[1]) + '</h3><p>' + esc(x[2]) + '</p></a>').join('');
