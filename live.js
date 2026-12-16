@@ -173,7 +173,8 @@ function flushEvents() {
   send({ realtimeInput: { text: (react ? '[Událost ve hře] ' : '[Událost ve hře, nemusíš reagovat] ') + txt } });
 }
 setInterval(flushEvents, 250);
-window.LIVE = { event(text, react) { if (!S.ws || !S.ready) return; EVQ.push({ text, react }); while (EVQ.length > 4) EVQ.shift(); flushEvents(); }, talking: () => !!(S.ws && S.ready && coachTalking()) };
+window.LIVE = { event(text, react) { if (!S.ws || !S.ready) return; EVQ.push({ text, react }); while (EVQ.length > 4) EVQ.shift(); flushEvents(); }, talking: () => !!(S.ws && S.ready && coachTalking()), ready: () => !!(S.ws && S.ready),
+  narrate(text) { if (!S.ws || !S.ready) return false; flushPlayback(); send({ realtimeInput: { text: '[Předčítání] Žák chce slyšet výklad k pozici na šachovnici. Nejdřív zavolej get_position. Pak výklad přirozeně česky převyprávěj, skoro doslova, a po každé větě, ve které zmiňuješ pole, figuru nebo plán, to NEJDŘÍV nakresli přes show_on_board. Výklad: ' + text } }); return true; } };
 
 /* ---------- connection ---------- */
 async function pickModel(key) {

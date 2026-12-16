@@ -261,6 +261,7 @@ function renderOpen() {
 const IDEAS = window.IDEAS || {};
 let storyTimer = 0;
 function storyGo(i, instant) {
+  if (READ.on) readStop();
   const steps = IDEAS[S.op.id], st = steps[i], prev = S.story && S.story.op === S.op ? steps[S.story.i] : null;
   const r = playMoves(st.moves), lm = r.list[r.list.length - 1];
   S.story = { op: S.op, i, solved: !st.quiz, tries: 0, msg: '', cls: '' };
@@ -278,7 +279,7 @@ function storyGo(i, instant) {
   for (let k = k0; k < r.list.length; k++) frames.push(() => { board.set({ pos: C.apply(r.list[k].before, r.list[k].move), orient: S.orient, last: r.list[k].move, shapes: [], interactive: false }); });
   for (let k = 1; k <= full.length; k++) frames.push(() => { plan.shapes = full.slice(0, k); board.shapes(plan.shapes); });
   if (k0 < r.list.length) board.set({ pos: r.list[k0].before, orient: S.orient, last: k0 ? r.list[k0 - 1].move : null, shapes: [], interactive: false });
-  const run = j => { if (S.plan !== plan || j >= frames.length) { if (S.plan === plan) draw(); return; } frames[j](); storyTimer = setTimeout(() => run(j + 1), j < r.list.length - k0 ? 600 : 450); };
+  const run = j => { if (S.plan !== plan || j >= frames.length) { plan.done = true; if (S.plan === plan) draw(); return; } frames[j](); storyTimer = setTimeout(() => run(j + 1), j < r.list.length - k0 ? 600 : 450); };
   storyTimer = setTimeout(() => run(0), 250);
 }
 function storyMove(m) {
@@ -294,6 +295,45 @@ function storyMove(m) {
   }
   renderOpen();
 }
+/* reading a step aloud: sentence by sentence, the board shows what the sentence talks about */
+const READ = { on: false, auto: false, tok: 0 };
+function sentSquares(t) {
+  const out = new Set();
+  for (const m of t.matchAll(/(?:^|[^A-Za-z0-9])(?:[KQRBN]?[a-h]?x?)([a-h][1-8])(?![0-9])/g)) out.add(m[1]);
+  for (const m of t.matchAll(/([a-h][1-8])[–-]([a-h][1-8])/g)) { out.add(m[1]); out.add(m[2]); }
+  return [...out];
+}
+function sentShapes(t, all) {
+  const sq = sentSquares(t).map(x => C.sqIdx(x)); if (!sq.length) return all;
+  const hit = all.filter(h => h.type === 'arrow' ? sq.includes(h.from) || sq.includes(h.to) : sq.includes(h.sq));
+  const covered = new Set(hit.flatMap(h => h.type === 'arrow' ? [h.from, h.to] : [h.sq]));
+  return hit.concat(sq.filter(x => !covered.has(x)).map(x => ({ type: 'square', sq: x, color: 'y' })));
+}
+function readStop() { READ.on = false; READ.tok++; A.stopSpeech(); document.querySelectorAll('#oPane .rs').forEach(e => e.classList.remove('on')); const b = $('#sRead'); if (b) b.textContent = '🔊 Přečíst'; if (S.plan && S.plan.story) draw(); }
+async function readStep() {
+  const steps = IDEAS[S.op.id], st = steps[S.story.i], q = st.quiz;
+  const text = (st.t + '. ') + (st.txt || '') + (q ? ' ' + (S.story.solved ? S.story.msg : q.ask) : '');
+  if (window.LIVE && window.LIVE.ready && window.LIVE.ready()) { window.LIVE.narrate(text); A.toast('Čte Živý trenér.'); return; }
+  READ.on = true; const tok = ++READ.tok; $('#sRead').textContent = '■ Zastavit';
+  const el = $('#oPane .stxt'), all = (S.plan.shapes && S.plan.shapes.length ? S.plan.shapes : parseShapeList(st.shapes));
+  const sents = (st.txt || '').match(/[^.!?]+[.!?]*(?:\s|$)/g) || [];
+  if (el && sents.length) el.innerHTML = sents.map((x, i) => '<span class="rs" data-r="' + i + '">' + esc(x) + '</span>').join('');
+  try { await A.speakText(st.t); } catch (e) {}
+  for (let i = 0; i < sents.length; i++) {
+    if (tok !== READ.tok) return;
+    document.querySelectorAll('#oPane .rs').forEach(e => e.classList.toggle('on', +e.dataset.r === i));
+    board.shapes(sentShapes(sents[i], all));
+    try { await A.speakText(sents[i]); } catch (e) { return readStop(); }
+  }
+  if (tok !== READ.tok) return;
+  if (q && !S.story.solved) { try { await A.speakText(q.ask); } catch (e) {} readStop(); return; }
+  readStop();
+  if (READ.auto && S.story.i < steps.length - 1) {
+    storyGo(S.story.i + 1); const t2 = READ.tok, plan = S.plan;
+    const wait = () => { if (t2 !== READ.tok || S.tab !== 'ideas' || S.plan !== plan) return; if (plan.done) readStep(); else setTimeout(wait, 200); };
+    setTimeout(wait, 300);
+  }
+}
 function renderIdeas() {
   const steps = IDEAS[S.op.id], s = S.story, st = steps[s.i], q = st.quiz;
   board.set({ pos: S.plan.pos, orient: S.orient, last: S.plan.last, shapes: S.plan.shapes, interactive: !!q && !s.solved });
@@ -303,13 +343,16 @@ function renderIdeas() {
     (q ? '<p class="note ' + (s.cls || '') + '" style="font-weight:400">' + esc(s.msg || q.ask) + '</p>' + (!s.solved && s.tries >= 1 ? '<button class="btn sm" id="sShow">Ukázat řešení</button>' : '') : '') +
     '<div class="row" style="margin-top:12px"><button class="btn" id="sPrev"' + (s.i ? '' : ' disabled') + '>◀ Předchozí</button>' +
     (s.i < steps.length - 1 ? '<button class="btn pri" id="sNext">Další ▶</button>' : '<button class="btn pri" id="sTree">Projít strom tahů</button>') +
-    '<button class="btn" id="sReplay" title="Přehrát znovu">↻</button></div>' +
+    '<button class="btn" id="sReplay" title="Přehrát znovu">↻</button><button class="btn" id="sRead">' + (READ.on ? '■ Zastavit' : '🔊 Přečíst') + '</button></div>' +
+    '<label class="small hchk" style="display:flex;gap:6px;align-items:center;margin-top:8px"><input type="checkbox" id="sAuto"' + (READ.auto ? ' checked' : '') + '> Číst dál a pokračovat dalšími kroky</label>' +
     '<p class="small muted" style="margin-top:10px">Zeptej se trenéra: „Proč je tady tenhle plán dobrý?“ nebo „Co když soupeř zahraje něco jiného?“</p>';
   $('#oPane').querySelectorAll('[data-si]').forEach(b => b.onclick = () => storyGo(+b.dataset.si));
   $('#sPrev').onclick = () => storyGo(s.i - 1, true);
   if ($('#sNext')) $('#sNext').onclick = () => storyGo(s.i + 1);
   if ($('#sTree')) $('#sTree').onclick = () => { S.tab = 'tree'; S.plan = null; renderOpen(); };
   $('#sReplay').onclick = () => { const keep = s.i; S.story = null; storyGo(keep); };
+  $('#sRead').onclick = () => { if (READ.on) readStop(); else readStep(); };
+  $('#sAuto').onchange = e => { READ.auto = e.target.checked; };
   if ($('#sShow')) $('#sShow').onclick = () => { const mm = C.parseSan(S.plan.pos, q.ok[0]); if (mm) { s.tries = 0; storyMove(mm); } };
 }
 function renderGuide() {
