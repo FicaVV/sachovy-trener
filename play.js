@@ -27,10 +27,16 @@ const LEVELS = {
 const line = s => { let p = C.start(); for (const t of s.split(' ')) { const m = C.parseSan(p, t); if (!m) break; p = C.apply(p, m); } return p; };
 const STARTS = {
   kid: [
-    { id: 'full', name: '♟️ Celá hra', text: 'Normální šachy od začátku.' },
-    { id: 'pawns', name: '⚔️ Pěšáčková válka', fen: '4k3/pppppppp/8/8/8/8/PPPPPPPP/4K3 w - - 0 1', goal: 'promote', text: 'Jen pěšáčci a králové. Kdo první dovede pěšáčka na druhý konec, vyhrál!' },
+    { group: 'Hry', id: 'full', name: '♟️ Celá hra', text: 'Normální šachy od začátku.' },
+    { id: 'pawns', name: '⚔️ Pěšáčková válka', fen: '4k3/pppppppp/8/8/8/8/PPPPPPPP/4K3 w - - 0 1', goal: 'promote', sticker: 'pawnwar', text: 'Jen pěšáčci a králové. Kdo první dovede pěšáčka na druhý konec, vyhrál!' },
     { id: 'knights', name: '🐴 Koníčci a pěšáčci', fen: '1n2k1n1/pppppppp/8/8/8/8/PPPPPPPP/1N2K1N1 w - - 0 1', goal: 'promote', text: 'Pěšáčci a dva koníci. Kdo první promění pěšáčka, vyhrál!' },
-    { id: 'qmate', name: '👑 Dáma na lovu', fen: '8/8/8/4k3/8/8/8/3QK3 w - - 0 1', side: 'w', text: 'Máš dámu a krále. Chyť černého krále do pasti (mat)! Pozor, aby se mohl pořád hýbat.' },
+    { group: '🎓 Učíme se figurky: posbírej všechny míče ⚽', id: 'l-rook', lesson: true, name: '🏰 Věž', fen: '7k/8/8/8/8/8/8/R6K w - - 0 1', side: 'w', balls: ['a6', 'f6', 'f2'], par: 3, sticker: 'l-rook', text: 'Věž jezdí rovně jako přihrávka po lajně: dopředu, dozadu i do stran, kam chce daleko. Posbírej všechny míče!' },
+    { id: 'l-bishop', lesson: true, name: '🎯 Střelec', fen: '7k/8/8/8/8/8/8/2B4K w - - 0 1', side: 'w', balls: ['e3', 'g5', 'd8'], par: 3, sticker: 'l-bishop', text: 'Střelec běhá jen šikmo, jako když kličkuješ kolem obránce. Pořád zůstává na stejné barvě políček.' },
+    { id: 'l-knight', lesson: true, name: '🐴 Koník', fen: '7k/8/8/8/8/8/8/1N5K w - - 0 1', side: 'w', balls: ['c3', 'e4', 'g5'], par: 3, sticker: 'l-knight', text: 'Koník skáče do písmene L: dvě pole rovně a jedno do strany. Jako jediný umí přeskočit jiné figurky, jako když přehodíš obránce lobem!' },
+    { id: 'l-queen', lesson: true, name: '👑 Dáma', fen: '7k/8/8/8/8/8/8/3Q3K w - - 0 1', side: 'w', balls: ['d6', 'a3', 'f8'], par: 3, sticker: 'l-queen', text: 'Dáma je kanonýr týmu: umí jezdit rovně jako věž i šikmo jako střelec.' },
+    { id: 'l-king', lesson: true, name: '🤴 Král', fen: 'k7/8/8/8/8/8/8/4K3 w - - 0 1', side: 'w', balls: ['e2', 'd3', 'd4'], par: 3, sticker: 'l-king', text: 'Král je kapitán týmu. Je nejdůležitější, ale chodí pomalu, jen o jedno políčko kterýmkoli směrem.' },
+    { id: 'l-pawn', lesson: true, name: '🪖 Pěšáček', fen: '7k/8/8/8/8/8/4P3/7K w - - 0 1', side: 'w', balls: ['e8'], par: 5, sticker: 'l-pawn', text: 'Pěšáček jde jen dopředu, na začátku může o dvě políčka. Když doběhne až na konec, promění se v dámu, jako když náhradník dá gól a stane se hvězdou!' },
+    { group: 'Lov na krále', id: 'qmate', name: '👑 Dáma na lovu', fen: '8/8/8/4k3/8/8/8/3QK3 w - - 0 1', side: 'w', text: 'Máš dámu a krále. Chyť černého krále do pasti (mat)! Pozor, aby se mohl pořád hýbat.' },
     { id: 'rmate', name: '🏰 Věž na lovu', fen: '8/8/8/4k3/8/8/8/R3K3 w - - 0 1', side: 'w', text: 'Máš věž a krále. Zatlač krále na kraj a dej mu mat!' }
   ],
   adult: [
@@ -120,11 +126,12 @@ function renderSetup() {
     starts.map(s => (s.group ? '<div class="hgrp">' + esc(s.group) + '</div>' : '') + '<button data-st="' + s.id + '" class="' + (s.id === sel ? 'on' : '') + '">' + esc(s.name) + '</button>').join('') + '</div>' +
     '<p class="small muted" id="hStText"></p><div class="in" id="hFenW" hidden><input id="hFen" placeholder="např. 8/8/8/4k3/8/8/8/R3K3 w - - 0 1" aria-label="Pozice FEN"></div>' +
     '<div class="hlab" id="hColL">' + (W === 'kid' ? 'Za jakou barvu?' : 'Barva') + '</div><div class="hseg" id="hCol"><button data-c="w">⚪ Bílé</button><button data-c="b">⚫ Černé</button><button data-c="r">🎲 Náhodně</button></div>' +
+    (W === 'kid' ? kidHtml() : '') +
     (W === 'adult' ? '<label class="small hchk"><input type="checkbox" id="hDanger"' + (p.dangerA ? ' checked' : '') + '> Zvýrazňovat moje ohrožené figury</label>' : '') +
     '<button class="btn pri hgo" id="hGo">' + (W === 'kid' ? '▶️ Hrajeme!' : 'Začít partii') + '</button>' +
     '<p class="small muted" style="margin-top:10px">' + (W === 'kid' ? 'Tip: zapni nahoře Živého trenéra. Bude si s dítětem povídat, hecovat ho a ukazovat na šachovnici.' : 'Se zapnutým Živým trenérem si můžeš během partie povídat. Trenér je tvůj soupeř, hecuje tě a po partii udělá rozbor.') + '</p>';
   const st = starts.find(s => s.id === sel);
-  if (!S.started) { let pv = C.start(); try { pv = st.fen ? C.fromFen(st.fen) : st.pos ? st.pos() : st.last && S.lastPos ? S.lastPos.pos : pv; } catch (e) {} board.set({ pos: pv, orient: st.side || (p.color === 'b' ? 'b' : 'w'), last: null, shapes: [], interactive: false }); }
+  if (!S.started) { let pv = C.start(); try { pv = st.fen ? C.fromFen(st.fen) : st.pos ? st.pos() : st.last && S.lastPos ? S.lastPos.pos : pv; } catch (e) {} board.set({ pos: pv, orient: st.side || (p.color === 'b' ? 'b' : 'w'), last: null, shapes: (st.balls || []).map(q => ({ type: 'square', sq: C.sqIdx(q), color: 'g' })), interactive: false }); if (st.balls) sec.querySelectorAll('#hBoard .sq.hl-g').forEach(e => e.insertAdjacentHTML('beforeend', '<span class="ball">⚽</span>')); }
   $('#hStText').textContent = st.text || '';
   $('#hFenW').hidden = !st.fenInput; if (st.fenInput) $('#hFen').value = p.fen || '';
   const fixed = st.side; $('#hCol').hidden = $('#hColL').hidden = !!fixed;
@@ -154,7 +161,8 @@ function begin(st) {
   if (!C.legal(pos).length) { A.toast('V téhle pozici už se nedá táhnout.'); return; }
   const side = st.side || (p.color === 'r' ? (Math.random() < 0.5 ? 'w' : 'b') : p.color || 'w');
   Object.assign(S, { pos, hist: [], side, orient: side, over: false, thinking: false, started: true, start: st, evals: [], stars: 0, reps: {}, events: [], msg: '', cls: '', hint: null, danger: kid() || !!p.dangerA, lastEval: null });
-  S.reps[key(pos)] = 1;
+  S.reps[key(pos)] = 1; S.balls = st.lesson ? st.balls.slice() : null; S.lmoves = 0;
+  if (st.lesson) { S.msg = st.text + ' Míčů: ' + S.balls.length + '. Zvládneš to na ' + st.par + ' tahy?'; S.danger = false; event('Začala lekce „' + st.name + '“ pro dítě: ' + st.text + ' Dítě má figurkou posbírat míče na polích ' + st.balls.join(', ') + '. Povzbuzuj ho a vysvětli, jak figurka chodí. Ukazuj míče na šachovnici.', true); renderSetup(); render(); return; }
   S.msg = kid() ? (side === pos.turn ? 'Začínáš ty! Klepni na figurku a pak tam, kam má jít.' : 'Začínám já, chvilku počkej…') : 'Hraješ za ' + (side === 'w' ? 'bílé' : 'černé') + '. Hodně štěstí.';
   event('Začala nová hra: ' + st.name + ', žák hraje za ' + (side === 'w' ? 'bílé' : 'černé') + ', soupeř ' + level().name + '.', true);
   renderSetup(); render(); maybeEngine();
@@ -174,6 +182,11 @@ function result() {
 function finish(r) {
   S.over = true; const k = kid(), st = P().stats, id = level().id;
   st[id] = st[id] || { w: 0, d: 0, l: 0 }; st[id][r.win === 'user' ? 'w' : r.win === 'draw' ? 'd' : 'l']++; A.save();
+  if (k) {
+    const K = kidP(); K.stars = (K.stars || 0) + S.stars;
+    if (r.win === 'user') { K.wins[id] = (K.wins[id] || 0) + 1; award('w-' + id); if (r.why === 'mat') award('mate'); if (S.start && S.start.sticker) award(S.start.sticker); const tw = Object.values(K.wins).reduce((a, b) => a + b, 0); if (tw >= 3) award('wins3'); if (tw >= 10) award('wins10'); }
+    if (K.stars >= 20) award('stars20'); A.save();
+  }
   if (r.win === 'user') { S.cls = 'fb-ok'; S.msg = k ? '🎉 VYHRÁL JSI! ' + (r.why === 'mat' ? 'Dal jsi mat!' : 'Tvůj pěšáček doběhl až na konec!') + ' Jsi šachový šampion! 🏆' : 'Vyhrál jsi (' + r.why + '). Gratuluji!'; confetti(); }
   else if (r.win === 'draw') { S.cls = ''; S.msg = k ? 'Remíza! Nikdo nevyhrál, oba jsme byli skvělí. 🤝' : 'Remíza (' + r.why + ').'; }
   else { S.cls = 'fb-no'; S.msg = k ? 'Tentokrát jsem vyhrál já, ale hrál jsi moc dobře! 💪 Dáme odvetu?' : 'Prohrál jsi (' + r.why + ').'; }
@@ -249,6 +262,7 @@ async function rate(h) {
 }
 
 function userMove(m) {
+  if (S.balls && !S.over) return lessonMove(m);
   if (S.over || S.thinking || S.pos.turn !== S.side) return;
   const cap = S.pos.b[m.to];
   play(m); const h = S.hist[S.hist.length - 1];
@@ -257,6 +271,40 @@ function userMove(m) {
   rate(h);
   const res = result(); if (res) { render(); return finish(res); }
   render(); maybeEngine();
+}
+
+/* ---------- kid lessons: collect the balls ---------- */
+function lessonMove(m) {
+  const st = S.start; play(m); S.lmoves++;
+  S.pos = Object.assign({}, S.pos, { turn: 'w', ep: -1, castle: '' });
+  const sq = C.sqName(m.to), i = S.balls.indexOf(sq);
+  if (i >= 0) { S.balls.splice(i, 1); S.stars++; bubble(S.balls.length ? pick(['GÓÓÓL! ⚽', 'Trefa! ⚽ Ještě ' + S.balls.length + '!', 'Super, máš ho! ⚽']) : 'GÓÓÓL! Všechny míče! 🏆'); event('Dítě sebralo míč na ' + sq + (S.balls.length ? ', zbývá ' + S.balls.length + '.' : ', všechny míče sebrány za ' + S.lmoves + ' tahů!'), true); }
+  if (!S.balls.length) {
+    S.over = true; const stars = S.lmoves <= st.par ? 3 : S.lmoves <= st.par + 2 ? 2 : 1;
+    const K = kidP(); K.lessons[st.id] = Math.max(K.lessons[st.id] || 0, stars); A.save();
+    award(st.sticker);
+    S.cls = 'fb-ok'; S.msg = '🏆 Hotovo za ' + S.lmoves + ' ' + (S.lmoves < 5 ? 'tahy' : 'tahů') + '! ' + '⭐'.repeat(stars) + (stars < 3 ? ' Zkus to na ' + st.par + ' tahy pro tři hvězdy!' : ' Tři hvězdy, mistrovský výkon!');
+    confetti();
+  }
+  render();
+}
+function kidP() { const p = P(); p.kid = p.kid || { stickers: {}, wins: {}, lessons: {}, stars: 0 }; return p.kid; }
+const STICKERS = [
+  ['l-rook', '🏰', 'Věž'], ['l-bishop', '🎯', 'Střelec'], ['l-knight', '🐴', 'Koník'], ['l-queen', '👑', 'Dáma'], ['l-king', '🤴', 'Král'], ['l-pawn', '🪖', 'Pěšáček'],
+  ['w-k1', '🐭', 'Porazil Myšku'], ['w-k2', '🐰', 'Porazil Zajíčka'], ['w-k3', '🦊', 'Porazil Lišku'], ['w-k4', '🦉', 'Porazil Sovu'],
+  ['mate', '⚽', 'První mat = gól'], ['pawnwar', '⚔️', 'Vyhraná pěšáčková válka'], ['wins3', '🔥', '3 výhry'], ['wins10', '🏆', '10 výher'], ['stars20', '🌟', '20 hvězdiček']
+];
+function award(id) {
+  const K = kidP(); if (!id || K.stickers[id]) return;
+  K.stickers[id] = A.todayKey(); A.save();
+  const s = STICKERS.find(x => x[0] === id); if (s) setTimeout(() => { bubble('Nová samolepka do alba: ' + s[1] + ' ' + s[2] + '!'); A.toast('Nová samolepka: ' + s[1] + ' ' + s[2]); }, 1500);
+}
+function kidHtml() {
+  const K = kidP(), wins = K.wins || {};
+  const map = LEVELS.kid.map((l, i) => '<div class="kmap' + ((wins[l.id] || 0) ? ' done' : '') + '"><span>' + l.name.split(' ')[0] + '</span><small>' + (wins[l.id] ? '✓ ' + wins[l.id] + '×' : i && !(wins[LEVELS.kid[i - 1].id]) ? 'nejdřív ' + LEVELS.kid[i - 1].name.split(' ')[1] : 'zkus to!') + '</small></div>').join('<i>→</i>');
+  const got = Object.keys(K.stickers || {}).length;
+  return '<div class="hlab">🗺️ Cesta šampiona</div><div class="kpath">' + map + '</div>' +
+    '<div class="hlab">📒 Album samolepek (' + got + ' / ' + STICKERS.length + ')</div><div class="kalb">' + STICKERS.map(x => '<div class="' + (K.stickers[x[0]] ? 'on' : '') + '" title="' + esc(x[2]) + '"><span>' + (K.stickers[x[0]] ? x[1] : '❔') + '</span><small>' + esc(x[2]) + '</small></div>').join('') + '</div>';
 }
 
 /* ---------- visuals ---------- */
@@ -282,10 +330,12 @@ function render() {
   applyKid();
   if (!S.started) { renderSetup(); $('#hTop').textContent = 'Tréninková hra'; $('#hInfo').textContent = ''; return; }
   const last = S.hist[S.hist.length - 1], k = kid(), L = level();
-  const sh = S.hint ? [{ type: 'arrow', from: S.hint.from, to: S.hint.to, color: 'g' }] : dangerShapes();
+  const sh = S.balls ? S.balls.map(q => ({ type: 'square', sq: C.sqIdx(q), color: 'g' })) : S.hint ? [{ type: 'arrow', from: S.hint.from, to: S.hint.to, color: 'g' }] : dangerShapes();
   board.set({ pos: S.pos, orient: S.orient, last: last ? last.move : null, shapes: sh, interactive: !S.over && !S.thinking && S.pos.turn === S.side });
+  if (S.balls) sec.querySelectorAll('#hBoard .sq.hl-g').forEach(e => e.insertAdjacentHTML('beforeend', '<span class="ball">⚽</span>'));
   $('#hTop').textContent = (k ? 'Hraješ proti: ' : 'Soupeř: ') + L.name;
-  $('#hInfo').textContent = k ? '⭐ ' + S.stars : 'tah ' + (S.hist.length >> 1);
+  $('#hInfo').textContent = S.balls ? '⚽ ' + S.balls.length + ' · tahů ' + S.lmoves : k ? '⭐ ' + S.stars : 'tah ' + (S.hist.length >> 1);
+  if (S.balls) $('#hTop').textContent = 'Lekce: ' + S.start.name;
   const turnMsg = S.over ? S.msg : S.thinking ? (k ? pick(['Hmm, přemýšlím… 🤔', 'Kam jen skočit… 🤔', 'Moment, vymýšlím plán… 🤔']) : 'Soupeř přemýšlí…') : S.msg || (k ? 'Jsi na tahu! 😊' : 'Jsi na tahu.');
   S.msg = S.over ? S.msg : '';
   const engKind = window.Engine.status.kind;
@@ -306,11 +356,13 @@ function render() {
   }
 }
 $('#hUndo').onclick = () => {
+  if (S.balls) { begin(S.start); return; }
   if (S.thinking || !S.hist.length) return;
   do { const h = S.hist.pop(); S.reps[key(S.pos)]--; S.pos = h.pos; } while (S.hist.length && S.pos.turn !== S.side);
   S.over = false; S.cls = ''; S.msg = kid() ? 'Vráceno, zkus to jinak! 🙂' : 'Tah vrácen.'; event('Žák vzal tah zpět.', false); render(); maybeEngine();
 };
 $('#hHint').onclick = async () => {
+  if (S.balls) { bubble('Podívej se, kam figurka umí: klepni na ni a uvidíš tečky. 💡'); return; }
   if (!S.started || S.over || S.thinking || S.pos.turn !== S.side) return;
   const r = await window.Engine.analyse(S.pos, { depth: kid() ? 8 : 12 }); if (!r.lines.length) return;
   const m = C.fromUci(S.pos, r.lines[0].pv[0]); if (!m) return;
@@ -327,6 +379,7 @@ st.textContent = '.hseg{display:flex;gap:6px;margin:6px 0 10px}.hseg button,.hle
   '.hgrp{grid-column:1/-1;font-size:13px;color:var(--muted);margin-top:6px}.hlab{font-weight:700;margin-top:10px;font-size:14px}.hgo{width:100%;min-height:48px;margin-top:12px;font-size:17px}.hchk{display:flex;gap:6px;align-items:center;margin-top:8px}.hbad{color:var(--red);font-weight:700}.hdub{color:#b7791f}' +
   '.hbub{position:relative;background:#fff8d6;color:#3b2f00;border:2px solid #f2c94c;border-radius:14px;padding:8px 14px;margin:0 0 8px;font-size:17px;font-weight:600}.hbub.pop{animation:hpop .35s ease-out}@keyframes hpop{0%{transform:scale(.85);opacity:0}100%{transform:scale(1);opacity:1}}' +
   '.kid .note.big{font-size:20px;font-weight:600!important;border-left-color:#f2c94c}.kid .pl{font-size:18px}.kid .ctl button{font-size:17px}.kid #hSetup h3::after{content:" 🎈"}' +
+  '.ball{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:min(5vw,34px);pointer-events:none}.kpath{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin:6px 0}.kpath i{font-style:normal;color:var(--muted)}.kmap{border:1px solid var(--line);border-radius:10px;padding:4px 8px;text-align:center;min-width:60px}.kmap span{font-size:24px;display:block}.kmap small{font-size:11px;color:var(--muted)}.kmap.done{border-color:var(--green);background:#eef6e4}.kalb{display:grid;grid-template-columns:repeat(auto-fill,minmax(70px,1fr));gap:6px;margin:6px 0 4px}.kalb div{border:1px dashed var(--line);border-radius:8px;text-align:center;padding:4px;opacity:.55}.kalb div.on{opacity:1;border-style:solid;border-color:#f2c94c;background:#fff8d6}.kalb span{font-size:26px;display:block}.kalb small{font-size:10px;line-height:1.1;display:block;color:#555}' +
   '.hconf{position:fixed;inset:0;pointer-events:none;z-index:99;overflow:hidden}.hconf i{position:absolute;top:-40px;font-style:normal;font-size:28px;animation:hfall 2.6s linear forwards}@keyframes hfall{to{transform:translateY(110vh) rotate(540deg)}}' +
   '@media (prefers-reduced-motion:reduce){.hconf{display:none}}';
 document.head.appendChild(st);
