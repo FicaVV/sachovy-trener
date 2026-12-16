@@ -101,7 +101,7 @@ const tutor = A.Tutor($('#oTutor'), () => {
   const pos = curPos();
   const secret = S.mode === 'drill' || (S.mode === 'trap' && !S.trap.done) || (S.mode === 'open' && S.tab === 'ideas' && S.story && !S.story.solved);
   return { pos, ply: 1, openingEnd: 99, title: S.op ? 'Škola zahájení: ' + S.op.name : 'Škola zahájení',
-    desc: S.mode === 'open' && S.tab === 'ideas' && S.story && S.story.op === S.op ? 'Žák prochází myšlenky zahájení, krok „' + IDEAS[S.op.id][S.story.i].t + '“: ' + (IDEAS[S.op.id][S.story.i].txt || IDEAS[S.op.id][S.story.i].quiz.ask) + (IDEAS[S.op.id][S.story.i].quiz && !S.story.solved ? ' (Žák řeší otázku, neprozrazuj odpověď.)' : '') : S.mode === 'drill' ? 'Žák opakuje větev zpaměti.' : S.mode === 'trap' ? 'Žák řeší past: ' + S.trap.t.title + '.' : 'Žák prochází repertoár a ptá se trenéra.',
+    desc: MG.game && S.plan && S.plan.mg ? 'Žák si prohlíží vzorovou partii ' + MG.game.x.white.name + ' – ' + MG.game.x.black.name + ' (' + MG.game.x.year + ') ilustrující myšlenku zahájení ' + S.op.name + '. Tahy partie od začátku: ' + MG.game.nodes.slice(1, MG.game.i + 1).map(n => n.san).join(' ') + '.' : S.mode === 'open' && S.tab === 'ideas' && S.story && S.story.op === S.op ? 'Žák prochází myšlenky zahájení, krok „' + IDEAS[S.op.id][S.story.i].t + '“: ' + (IDEAS[S.op.id][S.story.i].txt || IDEAS[S.op.id][S.story.i].quiz.ask) + (IDEAS[S.op.id][S.story.i].quiz && !S.story.solved ? ' (Žák řeší otázku, neprozrazuj odpověď.)' : '') : S.mode === 'drill' ? 'Žák opakuje větev zpaměti.' : S.mode === 'trap' ? 'Žák řeší past: ' + S.trap.t.title + '.' : 'Žák prochází repertoár a ptá se trenéra.',
     moves: curMovesText(), comment: S.mode === 'open' && S.node && !S.off.length && !S.plan ? S.node.comment : '', secret, shapes: [], knowledge: knowledge(),
     onSave: S.mode === 'open' ? (q, a) => { const k = posKey(pos); (A.P.notes[k] = A.P.notes[k] || []).push({ q, a, d: A.todayKey() }); A.save(); if (S.mode === 'open' && S.tab === 'tree') renderOpen(); A.toast('Uloženo k pozici.'); } : null };
 }, () => board);
@@ -173,6 +173,7 @@ function focusChild(n) {
   return n.children[0] || null;
 }
 function step(d) {
+  if (S.mode === 'open' && S.tab === 'ideas' && MG.game && S.plan && S.plan.mg) { const G = MG.game; G.i = Math.max(0, Math.min(G.nodes.length - 1, d === -2 ? 0 : d === 2 ? G.nodes.length - 1 : G.i + d)); mgRender(); return; }
   if (S.mode === 'open' && S.tab === 'ideas' && S.story) { const n = IDEAS[S.op.id].length; storyGo(d === -2 ? 0 : d === 2 ? n - 1 : Math.max(0, Math.min(n - 1, S.story.i + d))); return; }
   if (S.mode !== 'open' || S.tab !== 'tree') return;
   S.plan = null; S.evalMsg = '';
@@ -222,7 +223,7 @@ function renderOpen() {
   $('#oHome').onclick = e => { e.preventDefault(); renderList(); };
   $('#oTitle').textContent = o.name;
   $('#oSub').textContent = S.tab === 'ideas' ? 'Myšlenky zahájení krok za krokem. Šipky ukazují plány, otázky prověří, jestli jim rozumíš.' : S.tab === 'tree' ? (S.focus && CH[S.focus] ? 'Procházíš větev „' + CH[S.focus].name + '“. ' : '') + 'Táhni na šachovnici, klikej na tahy nebo jdi šipkou ▶.' : S.tab === 'guide' ? 'Ideje, plány a typické chyby. Tlačítkem Ukázat se pozice objeví na šachovnici.' : 'Najdi tah, který past vyřeší.';
-  if (S.tab === 'ideas') return renderIdeas();
+  if (S.tab === 'ideas') return MG.game && S.plan && S.plan.mg ? mgRender() : renderIdeas();
   if (S.tab === 'guide') return renderGuide();
   if (S.tab === 'traps') return renderTraps();
   const n = S.node, mineNext = n.pos.turn === o.side;
@@ -263,6 +264,7 @@ function renderOpen() {
 const IDEAS = window.IDEAS || {};
 let storyTimer = 0;
 function storyGo(i, instant) {
+  MG.game = null;
   if (READ.on) readStop();
   const steps = IDEAS[S.op.id], st = steps[i], prev = S.story && S.story.op === S.op ? steps[S.story.i] : null;
   const r = playMoves(st.moves), lm = r.list[r.list.length - 1];
@@ -297,6 +299,64 @@ function storyMove(m) {
     s.tries++; s.cls = 'fb-no'; s.msg = san + ' tu není hlavní myšlenka. ' + (s.tries >= 2 ? 'Klidně si ukaž řešení nebo se zeptej trenéra.' : 'Zkus to ještě jednou.'); board.shake();
   }
   renderOpen();
+}
+/* master games from the Lichess masters database (needs the user's own Lichess token, no permissions) */
+const MG = { open: false, cache: {}, game: null };
+const lt = () => { try { return localStorage.getItem('lichess-token') || ''; } catch (e) { return ''; } };
+const fenFull = p => C.fen(p) + ' 0 1';
+function mgTokenForm(msg) {
+  return '<p style="margin:6px 0">' + (msg ? esc(msg) + ' ' : '') + 'Databáze partií mistrů na Lichessu teď chce přihlášení. Stačí jednorázově vytvořit osobní klíč <b>bez jakýchkoli oprávnění</b>:</p>' +
+    '<ol style="margin:4px 0 8px 18px;padding:0"><li><a href="https://lichess.org/account/oauth/token/create?description=Sachovy+trener" target="_blank" rel="noopener">Otevři Lichess → Vytvořit API klíč</a>, nic nezaškrtávej a dej Vytvořit.</li><li>Zkopírovaný klíč (lip_…) vlož sem. Zůstane jen v tomto prohlížeči.</li></ol>' +
+    '<div class="in" style="display:flex;gap:6px"><input type="password" id="mgTok" placeholder="lip_…" aria-label="Lichess API klíč" style="flex:1;min-height:40px;font:inherit;padding:6px 10px;border:1px solid var(--line);border-radius:4px;background:var(--panel2);color:var(--ink)"><button class="btn" id="mgTokS">Uložit</button></div>' +
+    '<p style="margin:8px 0 0"><a href="https://lichess.org/analysis/standard/' + encodeURIComponent(C.fen(S.plan.pos)).replace(/%2F/g, '/').replace(/%20/g, '_') + '#explorer" target="_blank" rel="noopener">Nebo otevři tuhle pozici v průzkumníku na Lichessu</a></p>';
+}
+async function mgLoad() {
+  const box = $('#mgList'); if (!box || !S.plan) return;
+  const pos = S.plan.before || S.plan.pos, key = C.fen(pos);
+  const tok = lt();
+  const wire = () => { const b = $('#mgTokS'); if (b) b.onclick = () => { const v = $('#mgTok').value.trim(); if (!/^lip_\w{10,}$/.test(v)) { $('#mgTok').focus(); return; } try { localStorage.setItem('lichess-token', v); } catch (e) {} MG.cache = {}; mgLoad(); }; };
+  if (!tok) { box.innerHTML = mgTokenForm(''); wire(); return; }
+  let data = MG.cache[key];
+  if (!data) {
+    box.textContent = 'Hledám partie mistrů…';
+    try {
+      const r = await fetch('https://explorer.lichess.ovh/masters?topGames=6&moves=0&fen=' + encodeURIComponent(fenFull(pos)), { headers: { Authorization: 'Bearer ' + tok } });
+      if (r.status === 401 || r.status === 403) { try { localStorage.removeItem('lichess-token'); } catch (e) {} box.innerHTML = mgTokenForm('Klíč nefunguje.'); wire(); return; }
+      if (!r.ok) { box.innerHTML = mgTokenForm('Lichess odpověděl chybou ' + r.status + '.'); wire(); return; }
+      data = MG.cache[key] = await r.json();
+    } catch (e) { box.innerHTML = mgTokenForm('Spojení s databází se nepovedlo.'); wire(); return; }
+  }
+  if (S.plan && C.fen(S.plan.before || S.plan.pos) !== key) return;
+  const g = data.topGames || [];
+  box.innerHTML = g.length ? '<p style="margin:4px 0">Nejlepší partie z databáze mistrů, ve kterých vznikla tahle pozice. Klikni a přehraj si, jak plán fungoval v praxi.</p>' + g.map((x, i) => '<button class="klink" data-mg="' + i + '">' + (x.winner === 'white' ? '1-0' : x.winner === 'black' ? '0-1' : '½') + ' · <b>' + esc(x.white.name) + '</b> (' + x.white.rating + ') – <b>' + esc(x.black.name) + '</b> (' + x.black.rating + '), ' + x.year + '</button>').join('') : 'V databázi mistrů tahle přesná pozice není. Zkus předchozí krok.';
+  box.querySelectorAll('[data-mg]').forEach(b => b.onclick = () => mgOpen(g[+b.dataset.mg], key));
+}
+async function mgOpen(x, key) {
+  const box = $('#mgList'); box.textContent = 'Načítám partii…';
+  try {
+    const r = await fetch('https://explorer.lichess.ovh/masters/pgn/' + encodeURIComponent(x.id), { headers: { Authorization: 'Bearer ' + lt() } });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const pgn = await r.text(), body = pgn.replace(/^\[.*\]\s*$/gm, '').replace(/\{[^}]*\}/g, ' ').replace(/\([^()]*\)/g, ' ');
+    const nodes = [{ pos: C.start(), move: null, san: '' }];
+    for (let t of body.split(/\s+/)) { t = t.replace(/^\d+\.+/, '').replace(/[!?]+$/, ''); if (!t || /^(1-0|0-1|1\/2-1\/2|\*)$/.test(t)) continue; const p = nodes[nodes.length - 1].pos, m = C.parseSan(p, t.replace(/[+#]$/, '')) || C.parseSan(p, t); if (!m) break; nodes.push({ pos: C.apply(p, m), move: m, san: C.san(p, m) }); }
+    let at = nodes.findIndex(n => C.fen(n.pos) === key); if (at < 0) at = 0;
+    MG.game = { x, nodes, i: at, start: at, back: { op: S.op, i: S.story.i } };
+    mgRender();
+  } catch (e) { box.textContent = 'Partii se nepodařilo načíst (' + (e.message || e) + ').'; }
+}
+function mgRender() {
+  const G = MG.game, n = G.nodes[G.i];
+  S.plan = { pos: n.pos, shapes: [], last: n.move, story: true, mg: true };
+  board.set({ pos: n.pos, orient: S.orient, last: n.move, shapes: [], interactive: false });
+  const mv = G.nodes.slice(1).map((m, k) => (k % 2 ? '' : '<b>' + (k / 2 + 1) + '.</b> ') + '<span class="mv' + (k + 1 === G.i ? ' cur' : '') + (k + 1 === G.start ? ' mine' : '') + '" data-k="' + (k + 1) + '">' + esc(A.fig ? A.fig(m.san) : m.san) + '</span>').join(' ');
+  $('#oPane').innerHTML = '<p class="small muted" style="margin:0">Vzorová partie · pozice z myšlenky je zvýrazněná modře</p><h3 class="stit">' + esc(G.x.white.name + ' – ' + G.x.black.name + ', ' + G.x.year) + '</h3>' +
+    '<div class="moves" style="max-height:34vh">' + mv + '</div><div class="row" style="margin-top:10px"><button class="btn" id="mgP">◀</button><button class="btn" id="mgN">▶</button><button class="btn" id="mgS">K pozici z myšlenky</button><button class="btn pri" id="mgB">Zpět k myšlence</button></div>' +
+    '<p class="small muted">Zapni Živého trenéra a zeptej se: „Jak tady bílý (černý) provedl ten plán?“</p>';
+  const go = i => { G.i = Math.max(0, Math.min(G.nodes.length - 1, i)); mgRender(); };
+  $('#mgP').onclick = () => go(G.i - 1); $('#mgN').onclick = () => go(G.i + 1); $('#mgS').onclick = () => go(G.start);
+  $('#mgB').onclick = () => { const b = G.back; MG.game = null; S.story = null; storyGo(b.i, true); };
+  $('#oPane').querySelectorAll('[data-k]').forEach(e => e.onclick = () => go(+e.dataset.k));
+  const c = $('#oPane .mv.cur'), bx = $('#oPane .moves'); if (c && bx) bx.scrollTop = Math.max(0, c.offsetTop - bx.offsetTop - bx.clientHeight / 2);
 }
 /* spaced review of idea questions: solved questions come back in Dnes */
 function ideaGrade(key, good) {
@@ -365,13 +425,16 @@ function renderIdeas() {
     (S.review && !s.solved ? '' : s.i < steps.length - 1 ? '<button class="btn' + (S.review ? '' : ' pri') + '" id="sNext">Další ▶</button>' : '<button class="btn pri" id="sTree">Projít strom tahů</button>') +
     '<button class="btn" id="sReplay" title="Přehrát znovu">↻</button><button class="btn" id="sRead">' + (READ.on ? '■ Zastavit' : '🔊 Přečíst') + '</button></div>' +
     '<label class="small hchk" style="display:flex;gap:6px;align-items:center;margin-top:8px"><input type="checkbox" id="sAuto"' + (READ.auto ? ' checked' : '') + '> Číst dál a pokračovat dalšími kroky</label>' +
-    '<p class="small muted" style="margin-top:10px">Zeptej se trenéra: „Proč je tady tenhle plán dobrý?“ nebo „Co když soupeř zahraje něco jiného?“</p>';
+    '<p class="small muted" style="margin-top:10px">Zeptej se trenéra: „Proč je tady tenhle plán dobrý?“ nebo „Co když soupeř zahraje něco jiného?“</p>' +
+    '<details class="mg" id="mgBox"' + (MG.open ? ' open' : '') + '><summary><b>Vzorové partie mistrů z této pozice</b></summary><div id="mgList" class="small muted">Načítám…</div></details>';
   $('#oPane').querySelectorAll('[data-si]').forEach(b => b.onclick = () => storyGo(+b.dataset.si));
   $('#sPrev').onclick = () => storyGo(s.i - 1, true);
   if ($('#sNext')) $('#sNext').onclick = () => storyGo(s.i + 1);
   if ($('#sTree')) $('#sTree').onclick = () => { S.tab = 'tree'; S.plan = null; renderOpen(); };
   $('#sReplay').onclick = () => { const keep = s.i; S.story = null; storyGo(keep); };
   if ($('#sRev')) $('#sRev').onclick = () => nextReview();
+  $('#mgBox').ontoggle = () => { MG.open = $('#mgBox').open; if (MG.open) mgLoad(); };
+  if (MG.open) mgLoad();
   $('#sRead').onclick = () => { if (READ.on) readStop(); else readStep(); };
   $('#sAuto').onchange = e => { READ.auto = e.target.checked; };
   if ($('#sShow')) $('#sShow').onclick = () => { const mm = C.parseSan(S.plan.pos, q.ok[0]); if (mm) { s.shown = true; storyMove(mm); } };
