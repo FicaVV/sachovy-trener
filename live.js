@@ -12,7 +12,7 @@ const addUsage = s => LS('live-usage', JSON.stringify({ d: today(), s: usage() +
 
 /* ---------- UI ---------- */
 const panel = document.createElement('div'); panel.className = 'live card';
-panel.innerHTML = '<h3>Živý trenér <small class="lst">hlasový rozhovor · verze 8</small></h3>' +
+panel.innerHTML = '<h3>Živý trenér <small class="lst">hlasový rozhovor · verze 9</small></h3>' +
   '<div class="lkey"><p class="small muted" style="margin:0 0 6px">Potřebuje bezplatný klíč z <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>. Bez platební karty tě nic nestojí: po vyčerpání denního limitu se trenér jen pozastaví do zítřka. Klíč zůstane jen v tomto prohlížeči.</p>' +
   '<div class="in"><input type="password" class="kin" placeholder="Vlož API klíč (AIza… nebo AQ.…)" aria-label="API klíč Google AI Studio" autocomplete="off"><button class="btn ksave">Uložit</button></div></div>' +
   '<div class="lrun" hidden><div class="row"><button class="btn pri lgo">🎙︎ Začít mluvit</button><button class="btn lmute" hidden>Ztlumit mikrofon</button><button class="btn lkeych">Změnit klíč</button><button class="btn lqr">📱 Klíč do mobilu</button></div>' +
@@ -155,6 +155,14 @@ const SYSTEM = 'Jsi šachový trenér a s žákem vedeš živý hlasový rozhovo
   'Variantu ukazuj přes play_line. Konkrétní varianty ověřuj přes try_line, hodnocení přes engine_eval. Netvrď nic, co nemáš ověřené.\n' +
   'Pole vyslovuj česky (é čtyři, ef tři), figury česky (jezdec, střelec, věž, dáma, král). Když dostaneš informaci „utajeni“, žák hádá tah: neprozrazuj ho.';
 
+const SYSTEM_GAME = '\nTRÉNINKOVÁ HRA: když get_position vrátí kontext „Tréninková hra“, jsi žákův SOUPEŘ s osobností. Sebevědomý, vtipný, trochu hecuješ („Tak to jsi mi nedal, co?“), ale vždycky fair a s respektem. Komentuj hlavně důležité momenty, ne každý tah. Svoje tahy neprozrazuj dopředu. Když žák udělá chybu, rýpni si a zeptej se, jestli vidí proč. Řešení neprozrazuj, dokud se nezeptá. Po konci partie udělej krátký rozbor 1–2 klíčových momentů a ukaž je na šachovnici. Zprávy začínající [Událost ve hře] jsou ze hry: reaguj jednou krátkou větou, nebo vůbec.';
+const SYSTEM_KID = 'Jsi Šachový skřítek: veselý, hravý kamarád, který hraje šachy s ŠESTILETÝM DÍTĚTEM a povídá si s ním česky. Mluv jako s malým dítětem: krátké věty (nejvýš 1–2), jednoduchá slova, hodně nadšení, citoslovce a legrace („Ham!“, „Jejda!“, „Hurá!“). Figurky jsou postavičky s povahou: pěšáčci jsou stateční vojáčci, koník skáče do L, věž je hrad, střelec běhá šikmo, dáma je nejsilnější, král je nejdůležitější a pomalý. ' +
+  'Hecuj laskavě („Schválně, jestli mě chytíš!“), vtipkuj, vymýšlej malé příběhy. Dítě nikdy nezesměšňuj, po chybě povzbuď („To nevadí, zkusíme to znovu!“). Často chval. Když dítě nechá figurku v ohrožení, hravě ho upozorni a ukaž ji. Občas polož jednoduchou otázku („Kterou figurkou bys mě mohl sebrat?“). ' +
+  'Nepoužívej šachovou notaci ani názvy polí (neříkej „e4“). Říkej „koník tady vpravo“, „pěšáček uprostřed“ a místo ukaž na šachovnici přes show_on_board (zelená = dobrý nápad, červená = pozor, nebezpečí, žlutá = podívej se sem). Nejdřív nakresli, pak mluv. Pozici zjistíš přes get_position, nikdy si ji nevymýšlej. ' +
+  'Zprávy začínající [Událost ve hře] popisují, co se stalo: reaguj jednou krátkou veselou větou. Když dítě nemluví, nech ho hrát a nemluv pořád. Když se dítě ptá na něco jiného než šachy, krátce odpověz a vrať se ke hře.';
+let persona = 'adult';
+window.LIVE = { event(text, react) { if (!S.ws || !S.ready) return; send({ realtimeInput: { text: (react ? '[Událost ve hře] ' : '[Událost ve hře, nemusíš reagovat] ') + text } }); } };
+
 /* ---------- connection ---------- */
 async function pickModel(key) {
   const saved = LS('gemini-model'); if (saved) return saved;
@@ -177,8 +185,10 @@ function pushContext(note) {
 }
 function watchBoard() {
   const c = ctxNow(); if (!c) return;
-  const k = c.moves + '|' + c.title;
-  if (S.ctxKey && k !== S.ctxKey && S.ready && !demoSnap) pushContext('Pozice na šachovnici se změnila.');
+  const k = c.moves + '|' + c.title, want = c.persona === 'kid' ? 'kid' : 'adult';
+  /* switching between the adult coach and the kid persona needs a fresh session with other instructions */
+  if (want !== persona) { persona = want; if (S.ws && S.mic) { diag('přepínám styl trenéra: ' + (want === 'kid' ? 'pro dítě' : 'pro dospělého')); S.handle = null; S.closing = true; try { S.ws.close(1000); } catch (e) {} connect(false); } }
+  if (S.ctxKey && k !== S.ctxKey && S.ready && !demoSnap && !c.quiet) pushContext('Pozice na šachovnici se změnila.');
   S.ctxKey = k;
 }
 function connect(resume) {
@@ -187,8 +197,9 @@ function connect(resume) {
   const ws = S.ws = new WebSocket(S.auth === 'token' ? WS.replace('BidiGenerateContent?key=', 'BidiGenerateContentConstrained?access_token=') + encodeURIComponent(key) : WS + encodeURIComponent(key)); S.ready = false;
   ws.onerror = () => diag('chyba WebSocketu');
   ws.onopen = () => {
-    diag('spojeno, posílám nastavení, model ' + S.model);
-    const setup = { model: 'models/' + S.model, generationConfig: { responseModalities: ['AUDIO'], }, systemInstruction: { parts: [{ text: SYSTEM }] }, tools: [{ functionDeclarations: TOOLS.map(t => JSON.parse(JSON.stringify(t).replace(/"type":"(\w+)"/g, (m, x) => '"type":"' + x.toUpperCase() + '"'))) }], inputAudioTranscription: {}, outputAudioTranscription: {}, contextWindowCompression: { slidingWindow: {} }, sessionResumption: S.handle ? { handle: S.handle } : {} };
+    { const c0 = ctxNow(); persona = c0 && c0.persona === 'kid' ? 'kid' : 'adult'; }
+    diag('spojeno, posílám nastavení, model ' + S.model + (persona === 'kid' ? ', styl pro dítě' : ''));
+    const setup = { model: 'models/' + S.model, generationConfig: { responseModalities: ['AUDIO'], }, systemInstruction: { parts: [{ text: persona === 'kid' ? SYSTEM_KID : SYSTEM + SYSTEM_GAME }] }, tools: [{ functionDeclarations: TOOLS.map(t => JSON.parse(JSON.stringify(t).replace(/"type":"(\w+)"/g, (m, x) => '"type":"' + x.toUpperCase() + '"'))) }], inputAudioTranscription: {}, outputAudioTranscription: {}, contextWindowCompression: { slidingWindow: {} }, sessionResumption: S.handle ? { handle: S.handle } : {} };
     send({ setup });
   };
   ws.onmessage = async ev => {
@@ -219,7 +230,7 @@ function connect(resume) {
   ws.onclose = ev => {
     diag('spojení zavřeno: kód ' + ev.code + (ev.reason ? ', ' + ev.reason : '') + ' (model ' + S.model + ', způsob ' + S.auth + ')');
     if (S.ws === ws && !S.closing && !S.ready && S.mic) status('Google spojení odmítl (kód ' + ev.code + (ev.reason ? ': ' + ev.reason : '') + ').');
-    if (S.ws !== ws) return;
+    if (S.ws !== ws) { S.closing = false; return; }
     const why = (ev.reason || '').toLowerCase();
     if (S.closing) { S.closing = false; return; }
     if (!S.mic) return;
