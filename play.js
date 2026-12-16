@@ -59,6 +59,15 @@ const STARTS = {
   ]
 };
 
+/* "Dohraj svou prohru": turning points of my lost Lichess games (from the profile import) */
+function startsFor(W) {
+  const base = STARTS[W]; if (W !== 'adult') return base;
+  const t = (A.P.profile && A.P.profile.turns) || [];
+  const mine = t.map((x, i) => ({ group: i ? undefined : 'Dohraj svou prohru (z Lichessu)', id: 'turn-' + x.fen, name: (x.date || '') + ' · ' + (x.opening || '').split(':')[0] + ' (za ' + (x.me === 'w' ? 'bílé' : 'černé') + ')', fen: x.fen + ' 0 1', side: x.me,
+    text: 'Tady se partie zlomila. Zahrál jsi ' + x.played + ' a hodnocení kleslo z ' + (x.before / 100).toFixed(1) + ' na ' + (x.after / 100).toFixed(1) + '. Najdi lepší pokračování a dohraj partii proti enginu.' + (x.url ? ' Originál: ' + x.url : '') }));
+  if (!mine.length) mine.push({ group: 'Dohraj svou prohru (z Lichessu)', id: 'turn-none', name: 'Nejdřív stáhni partie v Profilu', text: 'V Profilu zadej jméno z Lichessu a stáhni partie. Pak tu najdeš momenty, kdy se tvé prohrané partie zlomily.', none: true });
+  return base.slice(0, 1).concat(mine, base.slice(1));
+}
 const sec = document.createElement('section'); sec.className = 'view'; sec.id = 'v-hra';
 sec.innerHTML = '<div class="gv"><div><div class="pl"><span id="hTop"></span><span class="res" id="hInfo"></span></div><div class="hbub" id="hBub" hidden></div><div id="hBoard"></div>' +
   '<div class="ctl" style="grid-template-columns:repeat(4,1fr)"><button id="hUndo">↶ Zpět</button><button id="hHint" title="Nápověda">💡 Rada</button><button id="hFlip">⇅</button><button id="hNew" title="Nová hra">⟲ Nová</button></div></div>' +
@@ -100,7 +109,7 @@ function event(text, react) {
 
 /* ---------- setup ---------- */
 function renderSetup() {
-  const p = P(), W = p.who, starts = STARTS[W];
+  const p = P(), W = p.who, starts = startsFor(W);
   const sel = p.start && starts.find(s => s.id === p.start[W]) ? p.start[W] : 'full';
   $('#hSetup').hidden = S.started; $('#hPane').hidden = !S.started;
   $('#hSetup').innerHTML = '<h3>Tréninková hra</h3>' +
@@ -139,6 +148,7 @@ function begin(st) {
     if (st.fen) pos = C.fromFen(st.fen);
     else if (st.pos) pos = st.pos();
     else if (st.last) { if (!S.lastPos) { A.toast('Zatím nemám žádnou pozici z jiné záložky.'); return; } pos = S.lastPos.pos; }
+    else if (st.none) { location.hash = '#profil'; return; }
     else if (st.fenInput) { pos = C.fromFen(p.fen); if (!pos.b.includes('wK') || !pos.b.includes('bK')) throw 0; }
   } catch (e) { A.toast('Tahle pozice nejde načíst. Zkontroluj FEN.'); return; }
   if (!C.legal(pos).length) { A.toast('V téhle pozici už se nedá táhnout.'); return; }

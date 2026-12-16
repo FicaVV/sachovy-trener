@@ -46,7 +46,7 @@ window.ANALYZE = (function () {
       const myElo = +(me === 'w' ? t.WhiteElo : t.BlackElo) || 0, opElo = +(me === 'w' ? t.BlackElo : t.WhiteElo) || 0;
       const expected = myElo && opElo ? 1 / (1 + Math.pow(10, (opElo - myElo) / 400)) : 0.5;
       const row = { me, score, expected, opening: (t.Opening || '?').split(':')[0].trim(), openingFull: t.Opening || '?', eco: t.ECO || '', date: (t.UTCDate || t.Date || '').replace(/\./g, '-'),
-        url: /^https:\/\/lichess\.org\/\w+$/.test(t.Site || '') ? t.Site : '', timeLoss: /time forfeit/i.test(t.Termination || '') && score === 0, plies: g.moves.length, first: g.moves.slice(0, 8).map(x => x.san.replace(/[+#!?]/g, '')).join(' ') };
+        url: /^https:\/\/lichess\.org\/\w+$/.test(t.Site || '') ? t.Site : '', timeLoss: /time forfeit/i.test(t.Termination || '') && score === 0, plies: g.moves.length, first: g.moves.slice(0, 8).map(x => x.san.replace(/[+#!?]/g, '')).join(' '), sans: g.moves.slice(0, 40).map(x => x.san.replace(/[+#!?]/g, '')) };
       out.games++;
       const evs = g.moves.filter(x => x.eval != null).length;
       if (evs >= g.moves.length * 0.7 && g.moves.length >= 10) {
@@ -66,6 +66,7 @@ window.ANALYZE = (function () {
             if (drop >= 0.3) {
               row.bl++;
               if (mv.clk != null && mv.clk < 30) row.lowTimeBl++;
+              if (score === 0 && !row.turn && b >= -60 && drop >= 0.35) row.turn = { fen: C.fen(pos), played: mv.san.replace(/[!?]+$/, ''), before: b, after: a, ply: k + 1 };
               if (Math.abs(b) <= 300 && row.cands.length < 3) row.cands.push({ fen: C.fen(pos), played: mv.san.replace(/[!?]+$/, ''), before: b, after: a, ply: k + 1, phase });
             }
           }
@@ -110,8 +111,37 @@ window.ANALYZE = (function () {
       black: { n: rows.filter(r => r.me === 'b').length, score: Math.round(sum(rows.filter(r => r.me === 'b'), r => r.score) / Math.max(1, rows.filter(r => r.me === 'b').length) * 100) },
       openings: { w: op('w'), b: op('b') },
       puzzles: cands.slice(0, 60),
+      turns: rows.filter(r => r.turn).slice(0, 15).map(r => Object.assign({ url: r.url, date: r.date, opening: r.openingFull, me: r.me }, r.turn)),
+      rep: repReport(rows),
       range: rows.length ? [rows[rows.length - 1].date, rows[0].date] : []
     };
+  }
+  /* compare the games with the repertoire: where did I leave it, where did the opponent surprise me */
+  function repReport(rows) {
+    const R = window.REPERTOIRE; if (!R) return null;
+    const norm = t => t.replace(/[+#!?]/g, '');
+    const next = { w: {}, b: {} }, opOf = { w: {}, b: {} };
+    for (const o of R.openings) for (const c of o.chapters) {
+      const toks = (c.pgn || c.moves || '').replace(/\{[^}]*\}/g, ' ').split(/\s+/).filter(t => t && !/^\d+\.+$/.test(t)).map(t => norm(t.replace(/^\d+\.+/, '')));
+      for (let k = 0; k < toks.length; k++) { const key = toks.slice(0, k).join(' '); (next[o.side][key] = next[o.side][key] || new Set()).add(toks[k]); if (k >= 1) opOf[o.side][toks.slice(0, k + 1).join(' ')] = o.name; }
+    }
+    const ops = {}, mine = {}, opp = {};
+    for (const r of rows) {
+      if (!r.sans) continue;
+      const me = r.me, sans = r.sans; let k = 0, op = null;
+      while (k < sans.length) {
+        const key = sans.slice(0, k).join(' '), nx = next[me][key]; if (!nx) break;
+        if (nx.has(sans[k])) { op = opOf[me][sans.slice(0, k + 1).join(' ')] || op; k++; continue; }
+        const line = sans.slice(0, k).map((x, i) => (i % 2 ? '' : (i / 2 + 1) + '.') + x).join(' ');
+        const mover = k % 2 ? 'b' : 'w', id = key + '|' + sans[k];
+        if (mover === me) { const x = mine[id] = mine[id] || { line, played: sans[k], expected: [...nx], n: 0, s: 0, url: r.url, op, me }; x.n++; x.s += r.score; }
+        else { const x = opp[id] = opp[id] || { line, played: sans[k], n: 0, s: 0, url: r.url, op, me }; x.n++; x.s += r.score; }
+        break;
+      }
+      if (op) { const x = ops[op] = ops[op] || { name: op, me, n: 0, s: 0, depth: 0 }; x.n++; x.s += r.score; x.depth += k; }
+    }
+    const fin = o => Object.values(o).sort((a, b) => b.n - a.n).slice(0, 12).map(x => Object.assign(x, { score: Math.round(x.s / x.n * 100) }));
+    return { ops: fin(ops).map(x => Object.assign(x, { depth: Math.round(x.depth / x.n / 2) })), mine: fin(mine), opp: fin(opp) };
   }
   return { analyse, parseOne, wc };
 })();
@@ -123,10 +153,12 @@ sec.innerHTML = '<div class="card pane"><h2>Můj profil</h2><p class="muted" id=
   '<div class="prg"><div class="card pane"><h3>Graf schopností</h3><svg id="radar" role="img" aria-label="Paprskový graf schopností"></svg><p class="muted small" id="radarNote"></p></div>' +
   '<div class="card pane"><h3>Nahrát partie z Lichessu</h3><p class="small">Export: přihlášený na Lichessu otevři <b>lichess.org/@/' + '<span id="uName"></span>/download</b>, zaškrtni hodnocené partie Blitz, Rapid a Klasické, názvy zahájení a počítačovou analýzu. Stažený soubor nahraj sem. Pro aktualizaci vždy nahraj celý nový export.</p>' +
   '<p><label class="small">Uživatelské jméno <input id="prUser" type="text" style="min-height:40px;font-size:16px;padding:4px 8px;border:1px solid var(--line);border-radius:4px;background:var(--panel2);color:var(--ink)"></label></p>' +
-  '<label class="btn pri" style="cursor:pointer">Vybrat soubor .pgn<input type="file" id="prFile" accept=".pgn,.txt" hidden></label> <span class="small muted" id="prProg"></span>' +
+  '<p><button class="btn pri" id="prSync">Stáhnout partie z Lichessu</button> <span class="small muted" id="prSyncInfo"></span></p><p class="small muted" style="margin:0 0 8px">Stáhne posledních 300 hodnocených partií (rapid, klasické a blitz od 5 minut). Aplikace je pak sama obnovuje jednou denně. Nebo ručně:</p>' +
+  '<label class="btn" style="cursor:pointer">Vybrat soubor .pgn<input type="file" id="prFile" accept=".pgn,.txt" hidden></label> <span class="small muted" id="prProg"></span>' +
   '<details style="margin-top:10px"><summary class="small">…nebo vlož PGN text</summary><textarea id="prPaste" rows="5" style="width:100%;font-size:14px;margin-top:6px;background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:4px"></textarea><button class="btn" id="prPasteGo">Rozebrat vložený text</button></details>' +
   '<div id="prInstall" style="margin-top:14px"></div></div></div>' +
   '<div class="card pane" style="margin-top:16px"><h3>Co říká lektor</h3><p class="small muted">Shrnutí tvého profilu a doporučení, na co se zaměřit (jeden dotaz na Clauda).</p><button class="btn" id="prAsk">Rozebrat můj profil</button><div id="prAns" class="note" style="white-space:pre-wrap;margin-top:10px" hidden></div></div>' +
+  '<div class="card pane" style="margin-top:16px"><h3>Repertoár v praxi</h3><div id="repRep"></div></div>' +
   '<div class="prg" style="margin-top:16px"><div class="card pane"><h3>Za bílé</h3><div id="opW"></div></div><div class="card pane"><h3>Za černé</h3><div id="opB"></div></div></div>' +
   '<div class="card pane" style="margin-top:16px"><h3>Vývoj</h3><div id="prHist"></div></div>' +
   '<div class="gv" style="margin-top:16px"><div><div class="pl"><span id="mpTurn"></span><span class="res" id="mpMeta"></span></div><div id="mpBoard"></div></div><div class="side"><div class="card pane" id="mpPane"></div></div></div>';
@@ -176,9 +208,34 @@ function render() {
   $('#radarNote').textContent = pr ? 'Stupnice 0–100. Zahájení, střední hra a koncovka vycházejí z průměrné ztráty v setinách pěšce (z partií s analýzou), taktická pozornost z počtu hrubých chyb, proměna výhody a obrana z partií, kde hodnocení dosáhlo ±3. Pomlčka znamená málo dat. Čárkovaně je předchozí import.' : '';
   radar();
   $('#opW').innerHTML = opTable(pr && pr.openings.w); $('#opB').innerHTML = opTable(pr && pr.openings.b);
+  $('#repRep').innerHTML = repHtml(pr && pr.rep);
+  $('#prSyncInfo').textContent = A.P.lichessSync ? 'Naposledy staženo ' + new Date(A.P.lichessSync).toLocaleString('cs-CZ') + '.' : '';
   const hs = pr ? pr.history || [] : [];
   $('#prHist').innerHTML = hs.length ? '<div class="hrow muted small"><span>Import</span><span>Zahájení · Střed · Koncovka · Taktika · Čas</span></div>' + hs.slice().reverse().map(x => '<div class="hrow"><span>' + esc(x.date) + '</span><span>' + ['opening', 'middle', 'endgame', 'tactics', 'time'].map(k => x.scores[k] == null ? '–' : x.scores[k]).join(' · ') + ' <span class="muted">(' + x.games + ' partií)</span></span></div>').join('') : '<p class="muted small">Každý import se tu zapíše, abys viděl, jak se zlepšuješ.</p>';
   renderMP();
+}
+function repHtml(rep) {
+  if (!rep) return '<p class="muted small">Po stažení partií tu uvidíš, jak se ti daří v jednotlivých zahájeních repertoáru, kde jsi z něj odbočil a čím tě soupeři překvapují.</p>';
+  const pct = x => '<b style="color:' + (x.score >= 55 ? '#629924' : x.score < 45 ? '#cc3333' : 'inherit') + '">' + x.score + ' %</b>';
+  const ops = rep.ops.length ? '<div class="opr muted small" style="border:0;grid-template-columns:minmax(0,1fr) 54px 64px"><span>Zahájení z repertoáru</span><span>Partií</span><span>Skóre</span></div>' + rep.ops.map(x => '<div class="opr" style="grid-template-columns:minmax(0,1fr) 54px 64px"><span><b>' + esc(x.name) + '</b> <span class="muted">' + (x.me === 'w' ? 'za bílé' : 'za černé') + ', v knize průměrně ' + x.depth + ' tahů</span></span><span>' + x.n + '</span><span>' + pct(x) + '</span></div>').join('') : '';
+  const mine = rep.mine.length ? '<h3 style="margin-top:14px">Kde jsi odbočil ty</h3>' + rep.mine.map(x => '<div class="lrow"><div><span class="muted small">' + esc(x.line || 'výchozí pozice') + '</span><br>Hrál jsi <b class="hbad">' + esc(x.played) + '</b>, v repertoáru je <b>' + esc(x.expected.join(' nebo ')) + '</b> <span class="muted small">(' + x.n + '×, skóre ' + x.score + ' %)</span></div>' + (x.url ? '<a class="btn sm" href="' + esc(x.url) + '" target="_blank" rel="noopener">Partie</a>' : '') + '</div>').join('') : '<p class="small">Z repertoáru jsi v těchto partiích neodbočil. 👍</p>';
+  const opp = rep.opp.length ? '<h3 style="margin-top:14px">Čím tě překvapují soupeři</h3><p class="small muted" style="margin-top:0">Tahy soupeřů, na které repertoár zatím nemá odpověď. Zeptej se na ně Živého trenéra.</p>' + rep.opp.map(x => '<div class="lrow"><div><span class="muted small">' + esc(x.line) + '</span> <b>' + esc(x.played) + '</b> <span class="muted small">(' + x.n + '×, tvoje skóre ' + x.score + ' %)</span></div></div>').join('') : '';
+  return ops + mine + opp;
+}
+async function lichessSync(auto) {
+  const u = ($('#prUser').value || A.P.user || '').trim();
+  if (!/^[\w-]{2,30}$/.test(u)) { if (!auto) { $('#prSyncInfo').textContent = 'Nejdřív vyplň uživatelské jméno z Lichessu.'; $('#prUser').focus(); } return; }
+  A.P.user = u; A.save();
+  $('#prSyncInfo').textContent = 'Stahuji partie z Lichessu…';
+  try {
+    const r = await fetch('https://lichess.org/api/games/user/' + encodeURIComponent(u) + '?max=300&rated=true&perfType=blitz,rapid,classical&opening=true&evals=true&clocks=true', { headers: { Accept: 'application/x-chess-pgn' } });
+    if (r.status === 429) { $('#prSyncInfo').textContent = 'Lichess teď odmítá moc dotazů, zkus to za minutu.'; return; }
+    if (!r.ok) { $('#prSyncInfo').textContent = 'Lichess odpověděl chybou ' + r.status + '. Je jméno správně?'; return; }
+    const text = await r.text();
+    A.P.lichessSync = Date.now(); A.save();
+    $('#prSyncInfo').textContent = '';
+    await run(text);
+  } catch (e) { $('#prSyncInfo').textContent = 'Nepodařilo se spojit s Lichessem (' + (e && e.message || e) + ').'; }
 }
 async function run(text) {
   A.P.user = $('#prUser').value.trim() || A.P.user; A.save();
@@ -192,6 +249,7 @@ async function run(text) {
   MP.k = 0; render(); A.toast('Profil aktualizován');
 }
 $('#prFile').onchange = e => { const f = e.target.files[0]; if (!f) return; const fr = new FileReader(); fr.onload = () => run(String(fr.result)); fr.readAsText(f); };
+$('#prSync').onclick = () => lichessSync(false);
 $('#prPasteGo').onclick = () => { const t = $('#prPaste').value; if (t.trim()) run(t); };
 $('#prUser').onchange = e => { A.P.user = e.target.value.trim(); A.save(); $('#uName').textContent = A.P.user; };
 $('#prAsk').onclick = async () => {
@@ -261,5 +319,8 @@ function renderMP() {
   $('#mpShow').onclick = () => { if (!MP.best) return; MP.done = true; MP.cls = ''; const sans = []; let q = MP.pos; for (const u of MP.best.pv.slice(0, 5)) { const m = C.fromUci(q, u); if (!m) break; sans.push(C.san(q, m)); q = C.apply(q, m); } MP.msg = 'Stockfish: ' + sans.join(' '); renderMP(); };
   $('#mpNext').onclick = () => loadMP(MP.k + 1);
 }
+/* daily automatic refresh */
+window.LICHESS_SYNC = lichessSync;
+setTimeout(() => { if (A.P.user && (!A.P.lichessSync || Date.now() - A.P.lichessSync > 20 * 3600 * 1000)) lichessSync(true); }, 4000);
 window.APPVIEWS.profil = { render, openPuzzles: () => { location.hash = '#profil'; setTimeout(() => sec.querySelector('#mpBoard').scrollIntoView({ behavior: 'smooth' }), 80); } };
 }
