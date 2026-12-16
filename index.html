@@ -10,6 +10,9 @@
 <meta name="theme-color" content="#2f2a24">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
+<script>/* klíč přenesený QR kódem: #k=… uložit jen do tohoto prohlížeče a hned smazat z adresy */
+(function(){var m=location.hash.match(/^#k=([\w.\-]{16,})$/);if(!m)return;try{localStorage.setItem('gemini-key',decodeURIComponent(m[1]));window.KEY_FROM_QR=1;}catch(e){}history.replaceState(null,'',location.pathname+location.search);})();</script>
+
 <meta name="apple-mobile-web-app-title" content="Trenér">
 <meta name="claude:search" content="Šachová tréninková aplikace se třemi školami: komentované partie starých mistrů, škola zahájení s repertoárem a opakováním zpaměti a škola koncovek s dohráváním pozic proti enginu. Obsahuje denní trénink se sérií dní, hádání tahů mistrů, hádanky, cvičení kandidátních tahů a vizualizace, profil s paprskovým grafem schopností z importovaných partií a textového i hlasového lektora. Podobné šachovým studiím a tréninku na Lichessu.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -267,17 +270,18 @@ ul.ideas li{margin-bottom:6px}
 .tut .opts .btn{min-height:40px}
 </style>
 
-<script src="content.js?v=1797460715"></script>
-<script src="pgn-data.js?v=1797460715"></script>
-<script src="engine.js?v=1797460715"></script>
-<script src="sf.js?v=1797460715"></script>
-<script src="app.js?v=1797460715"></script>
-<script src="rep-legacy.js?v=1797460715"></script>
-<script src="repertoire.js?v=1797460715"></script>
-<script src="openings.js?v=1797460715"></script>
-<script src="endgames.js?v=1797460715"></script>
-<script src="profile.js?v=1797460715"></script>
-<script src="train.js?v=1797460715"></script>
-<script src="live.js?v=1797460715"></script>
+<script src="content.js?v=1797461122"></script>
+<script src="pgn-data.js?v=1797461122"></script>
+<script src="engine.js?v=1797461122"></script>
+<script src="sf.js?v=1797461122"></script>
+<script src="app.js?v=1797461122"></script>
+<script src="rep-legacy.js?v=1797461122"></script>
+<script src="repertoire.js?v=1797461122"></script>
+<script src="openings.js?v=1797461122"></script>
+<script src="endgames.js?v=1797461122"></script>
+<script src="profile.js?v=1797461122"></script>
+<script src="train.js?v=1797461122"></script>
+<script src="qrcode.js?v=1797461122"></script>
+<script src="live.js?v=1797461122"></script>
 </body>
 </html>

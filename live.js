@@ -12,10 +12,11 @@ const addUsage = s => LS('live-usage', JSON.stringify({ d: today(), s: usage() +
 
 /* ---------- UI ---------- */
 const panel = document.createElement('div'); panel.className = 'live card';
-panel.innerHTML = '<h3>Živý trenér <small class="lst">hlasový rozhovor · verze 6</small></h3>' +
+panel.innerHTML = '<h3>Živý trenér <small class="lst">hlasový rozhovor · verze 7</small></h3>' +
   '<div class="lkey"><p class="small muted" style="margin:0 0 6px">Potřebuje bezplatný klíč z <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>. Bez platební karty tě nic nestojí: po vyčerpání denního limitu se trenér jen pozastaví do zítřka. Klíč zůstane jen v tomto prohlížeči.</p>' +
   '<div class="in"><input type="password" class="kin" placeholder="Vlož API klíč (AIza… nebo AQ.…)" aria-label="API klíč Google AI Studio" autocomplete="off"><button class="btn ksave">Uložit</button></div></div>' +
-  '<div class="lrun" hidden><div class="row"><button class="btn pri lgo">🎙︎ Začít mluvit</button><button class="btn lmute" hidden>Ztlumit mikrofon</button><button class="btn lkeych">Změnit klíč</button></div>' +
+  '<div class="lrun" hidden><div class="row"><button class="btn pri lgo">🎙︎ Začít mluvit</button><button class="btn lmute" hidden>Ztlumit mikrofon</button><button class="btn lkeych">Změnit klíč</button><button class="btn lqr">📱 Klíč do mobilu</button></div>' +
+  '<div class="lqrbox" hidden><p class="small">Naskenuj kód fotoaparátem mobilu. Otevře se trenér a klíč se tam uloží. <b>Kód obsahuje tvůj klíč, nefoť ho a nikomu neukazuj.</b></p><div class="lqrimg"></div><button class="btn lqrx">Zavřít</button></div>' +
   '<label class="lmicw small muted" hidden>Mikrofon: <select class="lmic" aria-label="Vyber mikrofon"></select></label>' +
   '<div class="lmeter"><i></i></div><p class="lstat small muted" aria-live="polite"></p><div class="llog"></div></div><details class="ldiag small muted"><summary>Diagnostika</summary><pre></pre></details>';
 const $ = s => panel.querySelector(s);
@@ -27,11 +28,22 @@ st.textContent = '.live{padding:14px 16px}.live h3{font-size:18px;display:flex;g
   '.llog{display:flex;flex-direction:column;gap:6px;max-height:34vh;overflow:auto;margin-top:6px}.llog:empty{display:none}.llog div{font-size:14px;border-radius:8px;padding:6px 10px;max-width:92%;white-space:pre-wrap}.llog .u{align-self:flex-end;background:var(--sel)}.llog .a{align-self:flex-start;background:var(--panel2)}.ldiag{margin-top:8px}.ldiag pre{white-space:pre-wrap;font-size:12px;max-height:200px;overflow:auto}';
 if (!window.claude) st.textContent += '.tut{display:none}';
 st.textContent += '.lmicw{display:flex;gap:6px;align-items:center;margin-top:8px}.lmicw[hidden]{display:none}.lmic{flex:1;min-height:36px;font:inherit;font-size:14px;border:1px solid var(--line);border-radius:4px;background:var(--panel2);color:var(--ink)}';
+st.textContent += '.lqrbox{margin-top:10px;padding:10px;border:1px solid var(--line);border-radius:6px;background:#fff;color:#111}.lqrbox[hidden]{display:none}.lqrimg svg{width:min(260px,70vw);height:auto;display:block;margin:6px auto}';
 document.head.appendChild(st);
 const diag = t => { const pre = $('.ldiag pre'); pre.textContent = (new Date().toLocaleTimeString() + ' ' + t + '\n' + pre.textContent).slice(0, 4000); };
 const status = t => { $('.lstat').textContent = t; diag('stav: ' + t); };
+const SITE = 'https://ficavv.github.io/sachovy-trener/';
+$('.lqr').onclick = () => {
+  const k = LS('gemini-key'); if (!k || typeof qrcode !== 'function') return;
+  const base = /^https?:$/.test(location.protocol) ? location.origin + location.pathname : SITE;
+  const q = qrcode(0, 'L'); q.addData(base + '#k=' + encodeURIComponent(k)); q.make();
+  $('.lqrimg').innerHTML = q.createSvgTag({ cellSize: 4, margin: 3, scalable: true });
+  $('.lqrbox').hidden = false; clearTimeout(S.qrT); S.qrT = setTimeout(() => $('.lqrx').click(), 120000);
+};
+$('.lqrx').onclick = () => { $('.lqrbox').hidden = true; $('.lqrimg').innerHTML = ''; };
 function showKey(on) { $('.lkey').hidden = !on; $('.lrun').hidden = on; }
 showKey(!LS('gemini-key'));
+if (window.KEY_FROM_QR) setTimeout(() => status('Klíč přenesen z počítače. Klepni na Začít mluvit.'), 0);
 $('.ksave').onclick = () => { const k = $('.kin').value.trim(); if (!/^[\w.\-]{16,}$/.test(k)) { $('.kin').focus(); $('.lkey p').textContent = 'Tohle nevypadá jako klíč (' + k.length + ' znaků). Zkopíruj celý klíč z AI Studia bez mezer.'; return; } LS('gemini-key', k); $('.kin').value = ''; showKey(false); status('Klíč uložen. Klepni na Začít mluvit.'); };
 $('.lkeych').onclick = () => { stop(); LS('gemini-key', null); LS('gemini-model', null); showKey(true); };
 
