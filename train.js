@@ -26,11 +26,11 @@ function renderDnes() {
   $d('#dnIntro').textContent = 'Zhruba 15 minut. Den se počítá do série, když splníš aspoň 3 z 5 úkolů.' + (A.P.profile ? '' : ' Tip: nahraj v Profilu své partie z Lichessu a trénink se přizpůsobí tvým slabinám.');
   $d('#dnStats').innerHTML = [[A.streak(), 'dní v sérii'], [trainedDays + '/' + (A.P.goal || 3), 'tento týden'], [Object.keys(done).length + '/5', 'dnes']].map(([a, b]) => '<div><b>' + a + '</b><span>' + b + '</span></div>').join('');
   $d('#dnWeek').innerHTML = '<div class="week">' + wk.map((k, i) => { const n = Object.keys(A.P.daily[k] || {}).length; return '<div><i class="' + (n >= 3 ? 'on' : n ? 'part' : '') + (k === today ? ' today' : '') + '"></i>' + DAYN[i] + '</div>'; }).join('') + '</div>';
-  const due = V.zahajeni ? V.zahajeni.dueCount() : 0, ek = V.koncovky ? V.koncovky.nextId() : 0, E = window.ENDGAMES || [];
+  const due = V.zahajeni ? V.zahajeni.dueCount() : 0, idd = V.zahajeni && V.zahajeni.ideasDue ? V.zahajeni.ideasDue() : 0, ek = V.koncovky ? V.koncovky.nextId() : 0, E = window.ENDGAMES || [];
   const pr = A.P.profile, myPz = pr && pr.puzzles && pr.puzzles.length;
   const gi = Math.max(0, K.games.findIndex((g, i) => (A.P.guess[i] || 0) < 60));
   const tasks = [
-    ['rep', 'Repertoár', due ? due + ' větví je na řadě k opakování.' : 'Nic není na řadě. Můžeš se naučit novou větev.', 'Začít', () => due ? V.zahajeni.startDue() : (location.hash = '#zahajeni')],
+    ['rep', 'Repertoár', due || idd ? [due ? due + ' větví' : '', idd ? idd + ' myšlenek' : ''].filter(Boolean).join(' a ') + ' na řadě k opakování.' : 'Nic není na řadě. Projdi Myšlenky nového zahájení nebo se nauč novou větev.', 'Začít', () => idd && !due ? V.zahajeni.startIdeas() : due ? V.zahajeni.startDue() : (location.hash = '#zahajeni')],
     ['end', 'Koncovka dne', E.length ? (ek < 0 ? 'Všechny zvládnuté, zopakuj si libovolnou.' : E[ek].title) : '', 'Hrát', () => V.koncovky.open(ek < 0 ? 0 : ek)],
     ['pz', 'Hádanka', myPz ? 'Pozice z tvé vlastní partie, kde jsi chyboval.' : 'Kombinace z partií mistrů.', 'Řešit', () => myPz ? V.profil.openPuzzles() : (location.hash = '#hadanky')],
     ['guess', 'Hádej tah mistra', A.GAMES[gi].meta.short + ' (' + A.GAMES[gi].meta.year + ')', 'Hrát', () => A.openGame(gi, 'guess')],
