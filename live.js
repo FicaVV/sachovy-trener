@@ -12,10 +12,11 @@ const addUsage = s => LS('live-usage', JSON.stringify({ d: today(), s: usage() +
 
 /* ---------- UI ---------- */
 const panel = document.createElement('div'); panel.className = 'live card';
-panel.innerHTML = '<h3>Živý trenér <small class="lst">hlasový rozhovor · verze 5</small></h3>' +
+panel.innerHTML = '<h3>Živý trenér <small class="lst">hlasový rozhovor · verze 6</small></h3>' +
   '<div class="lkey"><p class="small muted" style="margin:0 0 6px">Potřebuje bezplatný klíč z <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>. Bez platební karty tě nic nestojí: po vyčerpání denního limitu se trenér jen pozastaví do zítřka. Klíč zůstane jen v tomto prohlížeči.</p>' +
   '<div class="in"><input type="password" class="kin" placeholder="Vlož API klíč (AIza… nebo AQ.…)" aria-label="API klíč Google AI Studio" autocomplete="off"><button class="btn ksave">Uložit</button></div></div>' +
   '<div class="lrun" hidden><div class="row"><button class="btn pri lgo">🎙︎ Začít mluvit</button><button class="btn lmute" hidden>Ztlumit mikrofon</button><button class="btn lkeych">Změnit klíč</button></div>' +
+  '<label class="lmicw small muted" hidden>Mikrofon: <select class="lmic" aria-label="Vyber mikrofon"></select></label>' +
   '<div class="lmeter"><i></i></div><p class="lstat small muted" aria-live="polite"></p><div class="llog"></div></div><details class="ldiag small muted"><summary>Diagnostika</summary><pre></pre></details>';
 const $ = s => panel.querySelector(s);
 window.addEventListener('error', e => { try { diag('chyba: ' + e.message); } catch (x) {} });
@@ -25,6 +26,7 @@ st.textContent = '.live{padding:14px 16px}.live h3{font-size:18px;display:flex;g
   '.live .lgo.on{background:var(--red);border-color:var(--red)}.lmeter{height:6px;background:var(--panel2);border-radius:3px;margin:10px 0 4px;overflow:hidden}.lmeter i{display:block;height:100%;width:0;background:var(--green);transition:width .08s}' +
   '.llog{display:flex;flex-direction:column;gap:6px;max-height:34vh;overflow:auto;margin-top:6px}.llog:empty{display:none}.llog div{font-size:14px;border-radius:8px;padding:6px 10px;max-width:92%;white-space:pre-wrap}.llog .u{align-self:flex-end;background:var(--sel)}.llog .a{align-self:flex-start;background:var(--panel2)}.ldiag{margin-top:8px}.ldiag pre{white-space:pre-wrap;font-size:12px;max-height:200px;overflow:auto}';
 if (!window.claude) st.textContent += '.tut{display:none}';
+st.textContent += '.lmicw{display:flex;gap:6px;align-items:center;margin-top:8px}.lmicw[hidden]{display:none}.lmic{flex:1;min-height:36px;font:inherit;font-size:14px;border:1px solid var(--line);border-radius:4px;background:var(--panel2);color:var(--ink)}';
 document.head.appendChild(st);
 const diag = t => { const pre = $('.ldiag pre'); pre.textContent = (new Date().toLocaleTimeString() + ' ' + t + '\n' + pre.textContent).slice(0, 4000); };
 const status = t => { $('.lstat').textContent = t; diag('stav: ' + t); };
@@ -200,6 +202,26 @@ function connect(resume) {
   };
 }
 
+const MIX = /stereo mix|směšovač|smesovac|mix stéréo|stereomix|what u hear|loopback|wave out|cable output/i;
+const AUD = id => ({ audio: Object.assign({ echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 }, id ? { deviceId: { exact: id } } : {}) });
+async function getMic() {
+  let want = LS('mic-id'), m;
+  try { m = await navigator.mediaDevices.getUserMedia(AUD(want)); } catch (e) { if (!want) throw e; LS('mic-id', null); want = null; m = await navigator.mediaDevices.getUserMedia(AUD()); }
+  let devs = [];
+  try { devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput' && d.deviceId !== 'communications'); } catch (e) {}
+  const tr = m.getAudioTracks()[0], label = tr ? tr.label : '';
+  /* the system default is a loopback (e.g. "Stereo Mix"), not a microphone: switch to a real one */
+  if (!want && MIX.test(label)) {
+    const real = devs.find(d => d.deviceId !== 'default' && !MIX.test(d.label) && /mikrofon|microphone|mic|headset|sluch|webcam|kamera/i.test(d.label)) || devs.find(d => d.deviceId !== 'default' && !MIX.test(d.label) && d.label !== label);
+    if (real) { diag('výchozí vstup „' + label + '“ není mikrofon, beru „' + real.label + '“'); m.getTracks().forEach(t => t.stop()); m = await navigator.mediaDevices.getUserMedia(AUD(real.deviceId)); }
+  }
+  const cur = (m.getAudioTracks()[0] || {}).getSettings ? m.getAudioTracks()[0].getSettings().deviceId : '';
+  const sel = $('.lmic'); sel.innerHTML = '';
+  for (const d of devs) { const o = document.createElement('option'); o.value = d.deviceId; o.textContent = (d.label || 'Zařízení ' + (sel.length + 1)) + (MIX.test(d.label) ? ' (zvuk z počítače, ne mikrofon)' : ''); if (d.deviceId === cur) o.selected = true; sel.appendChild(o); }
+  $('.lmicw').hidden = devs.length < 2;
+  return m;
+}
+$('.lmic').onchange = async () => { LS('mic-id', $('.lmic').value); if (S.mic) { stop(); await start(); } };
 async function start() {
   const key = LS('gemini-key'); if (!key) { showKey(true); return; }
   if (usage() > 60 * 60 * 3) status('Dnes už máš přes 3 hodiny; bezplatný limit může brzy dojít.');
@@ -207,7 +229,7 @@ async function start() {
   try {
     S.ctxOut = new AudioContext({ sampleRate: 24000 }); S.ctxIn = new AudioContext();
     await Promise.all([S.ctxOut.resume(), S.ctxIn.resume()]);
-    S.mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
+    S.mic = await getMic();
   } catch (e) { $('.lgo').disabled = false; status('Mikrofon není dostupný: ' + (e && e.name === 'NotAllowedError' ? 'prohlížeč ho nepovolil.' : (e && e.message || e))); S.mic = null; return; }
   status('Hledám dostupný model…');
   S.model = await pickModel(key).catch(() => PREFERRED[0]); S.auth = 'key'; diag('vybraný model: ' + S.model);
@@ -231,6 +253,8 @@ async function start() {
     if (!S.st || !S.ctxIn) return;
     if (S.ctxIn.state !== 'running') S.ctxIn.resume().catch(() => {});
     diag('zvuk za 5 s: ' + S.st.n + ' bloků, odesláno ' + S.st.sent + ', max. hlasitost ' + S.st.peak.toFixed(3) + ', kontext ' + S.ctxIn.state + (S.muted ? ', ztlumeno' : '') + (S.ready ? '' : ', spojení nepřipraveno'));
+    S.st.quiet = S.st.peak < 0.004 ? (S.st.quiet || 0) + 1 : 0;
+    if (S.st.quiet === 2) { $('.lmicw').hidden = false; status('Mikrofon nic nezachytil. Vyber v seznamu „Mikrofon“ jiné zařízení.'); }
     S.st.n = 0; S.st.sent = 0; S.st.peak = 0;
   }, 5000);
   let wl = false;
