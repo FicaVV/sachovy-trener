@@ -1,0 +1,273 @@
+/* Živý hlasový trenér přes Gemini Live API (vlastní bezplatný klíč z Google AI Studio).
+   Mikrofon -> PCM 16 kHz -> WebSocket; odpověď PCM 24 kHz se přehrává hned. Server sám pozná, kdy mluvíš,
+   a když skočíš do řeči, přestane mluvit. Trenér čte pozici a kreslí na šachovnici přes function calling. */
+{
+const A = window.APP, C = A.C;
+const WS = 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=';
+const PREFERRED = ['gemini-live-1', 'gemini-3.8-live', 'gemini-2.5-flash-native-audio-preview-09-2025', 'gemini-live-2.5-flash-preview', 'gemini-2.0-flash-live-001'];
+const LS = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return null; } };
+const today = () => A.todayKey();
+const usage = () => { try { const u = JSON.parse(LS('live-usage') || '{}'); return u.d === today() ? u.s : 0; } catch (e) { return 0; } };
+const addUsage = s => LS('live-usage', JSON.stringify({ d: today(), s: usage() + s }));
+
+/* ---------- UI ---------- */
+const panel = document.createElement('div'); panel.className = 'live card';
+panel.innerHTML = '<h3>Živý trenér <small class="lst">hlasový rozhovor · verze 5</small></h3>' +
+  '<div class="lkey"><p class="small muted" style="margin:0 0 6px">Potřebuje bezplatný klíč z <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>. Bez platební karty tě nic nestojí: po vyčerpání denního limitu se trenér jen pozastaví do zítřka. Klíč zůstane jen v tomto prohlížeči.</p>' +
+  '<div class="in"><input type="password" class="kin" placeholder="Vlož API klíč (AIza… nebo AQ.…)" aria-label="API klíč Google AI Studio" autocomplete="off"><button class="btn ksave">Uložit</button></div></div>' +
+  '<div class="lrun" hidden><div class="row"><button class="btn pri lgo">🎙︎ Začít mluvit</button><button class="btn lmute" hidden>Ztlumit mikrofon</button><button class="btn lkeych">Změnit klíč</button></div>' +
+  '<div class="lmeter"><i></i></div><p class="lstat small muted" aria-live="polite"></p><div class="llog"></div></div><details class="ldiag small muted"><summary>Diagnostika</summary><pre></pre></details>';
+const $ = s => panel.querySelector(s);
+window.addEventListener('error', e => { try { diag('chyba: ' + e.message); } catch (x) {} });
+const st = document.createElement('style');
+st.textContent = '.live{padding:14px 16px}.live h3{font-size:18px;display:flex;gap:8px;align-items:baseline}.live h3 small{font-weight:400;font-size:13px;color:var(--muted)}' +
+  '.live .in{display:flex;gap:6px}.live input{flex:1;min-height:44px;font:inherit;font-size:16px;padding:8px 12px;border:1px solid var(--line);border-radius:4px;background:var(--panel2);color:var(--ink)}' +
+  '.live .lgo.on{background:var(--red);border-color:var(--red)}.lmeter{height:6px;background:var(--panel2);border-radius:3px;margin:10px 0 4px;overflow:hidden}.lmeter i{display:block;height:100%;width:0;background:var(--green);transition:width .08s}' +
+  '.llog{display:flex;flex-direction:column;gap:6px;max-height:34vh;overflow:auto;margin-top:6px}.llog:empty{display:none}.llog div{font-size:14px;border-radius:8px;padding:6px 10px;max-width:92%;white-space:pre-wrap}.llog .u{align-self:flex-end;background:var(--sel)}.llog .a{align-self:flex-start;background:var(--panel2)}.ldiag{margin-top:8px}.ldiag pre{white-space:pre-wrap;font-size:12px;max-height:200px;overflow:auto}';
+if (!window.claude) st.textContent += '.tut{display:none}';
+document.head.appendChild(st);
+const diag = t => { const pre = $('.ldiag pre'); pre.textContent = (new Date().toLocaleTimeString() + ' ' + t + '\n' + pre.textContent).slice(0, 4000); };
+const status = t => { $('.lstat').textContent = t; diag('stav: ' + t); };
+function showKey(on) { $('.lkey').hidden = !on; $('.lrun').hidden = on; }
+showKey(!LS('gemini-key'));
+$('.ksave').onclick = () => { const k = $('.kin').value.trim(); if (!/^[\w.\-]{16,}$/.test(k)) { $('.kin').focus(); $('.lkey p').textContent = 'Tohle nevypadá jako klíč (' + k.length + ' znaků). Zkopíruj celý klíč z AI Studia bez mezer.'; return; } LS('gemini-key', k); $('.kin').value = ''; showKey(false); status('Klíč uložen. Klepni na Začít mluvit.'); };
+$('.lkeych').onclick = () => { stop(); LS('gemini-key', null); LS('gemini-model', null); showKey(true); };
+
+/* attach the panel to the tutor card of the visible view */
+let curT = null;
+function active() { return (window.TUTORS || []).find(t => t.host.offsetParent) || null; }
+function place() {
+  const t = active(); if (!t || t === curT) return;
+  curT = t; (t.host.closest('.side') || t.host).prepend(panel);
+  if (S.ws && S.ready) pushContext('Žák přešel do jiné části aplikace.');
+}
+setInterval(place, 600); window.addEventListener('hashchange', () => setTimeout(place, 50));
+
+/* ---------- log ---------- */
+let lastU = null, lastA = null;
+function logLine(who, text, append) {
+  const log = $('.llog');
+  if (append && (who === 'u' ? lastU : lastA)) { const el = who === 'u' ? lastU : lastA; el.textContent += text; log.scrollTop = log.scrollHeight; return; }
+  const d = document.createElement('div'); d.className = who; d.textContent = text; log.appendChild(d);
+  while (log.children.length > 40) log.firstChild.remove();
+  if (who === 'u') { lastU = d; lastA = null; } else { lastA = d; lastU = null; }
+  log.scrollTop = log.scrollHeight;
+}
+
+/* ---------- audio ---------- */
+const S = { ws: null, ready: false, mic: null, ctxIn: null, ctxOut: null, node: null, src: null, playAt: 0, playing: [], muted: false, handle: null, model: null, t0: 0, ctxKey: '', closing: false, retry: 0 };
+const WORKLET = 'class P extends AudioWorkletProcessor{constructor(){super();this.b=[];this.n=0;this.r=sampleRate/16000;this.acc=0}process(i){const x=i[0][0];if(!x)return true;for(let k=0;k<x.length;k++){this.acc+=1;if(this.acc>=this.r){this.acc-=this.r;this.b.push(x[k])}}if(this.b.length>=1600){const o=new Int16Array(this.b.length);let e=0;for(let k=0;k<this.b.length;k++){const v=Math.max(-1,Math.min(1,this.b[k]));o[k]=v*32767;e+=v*v}this.port.postMessage({pcm:o.buffer,lvl:Math.sqrt(e/this.b.length)},[o.buffer]);this.b=[]}return true}}registerProcessor("pcm16",P);';
+const b64 = buf => { let s = '', a = new Uint8Array(buf); for (let i = 0; i < a.length; i += 0x8000) s += String.fromCharCode.apply(null, a.subarray(i, i + 0x8000)); return btoa(s); };
+function playPcm(data) {
+  const raw = atob(data), n = raw.length >> 1, ctx = S.ctxOut, f = new Float32Array(n);
+  for (let i = 0; i < n; i++) { let v = raw.charCodeAt(2 * i) | (raw.charCodeAt(2 * i + 1) << 8); if (v >= 32768) v -= 65536; f[i] = v / 32768; }
+  const buf = ctx.createBuffer(1, n, 24000); buf.copyToChannel(f, 0);
+  const s = ctx.createBufferSource(); s.buffer = buf; s.connect(ctx.destination);
+  const t = Math.max(ctx.currentTime + 0.03, S.playAt); s.start(t); S.playAt = t + buf.duration;
+  S.playing.push(s); s.onended = () => { S.playing = S.playing.filter(x => x !== s); };
+}
+function flushPlayback() { for (const s of S.playing) { try { s.stop(); } catch (e) {} } S.playing = []; S.playAt = 0; }
+
+/* ---------- chess helpers for tools ---------- */
+function ctxNow() { const t = curT || active(); return t ? Object.assign({ board: t.board() }, t.getCtx()) : null; }
+function walk(pos, moves) {
+  let p = pos; const played = [], ms = [];
+  for (const mv of (moves || []).slice(0, 16)) { const m = C.parseSan(p, String(mv)); if (!m) return { ok: false, played, illegal: mv, legalHere: C.legal(p).map(x => C.san(p, x)).slice(0, 40), ms, p }; played.push(C.san(p, m)); ms.push(m); p = C.apply(p, m); }
+  return { ok: true, played, ms, p };
+}
+function describe(pos) {
+  const names = { K: 'král', Q: 'dáma', R: 'věž', B: 'střelec', N: 'jezdec', P: 'pěšec' }, w = [], b = [];
+  pos.b.forEach((k, s) => { if (k) (k[0] === 'w' ? w : b).push(names[k[1]] + ' ' + C.sqName(s)); });
+  return { bily: w.join(', '), cerny: b.join(', ') };
+}
+let demoSnap = null;
+const TOOLS = [
+  { name: 'get_position', description: 'Vrátí aktuální pozici na šachovnici, kterou žák vidí: FEN, kdo je na tahu, rozmístění figur, tahy partie, název zahájení, komentář kurzu a legální tahy. Zavolej před každou odpovědí o konkrétní pozici a vždy, když žák řekne, že táhl nebo že se něco změnilo.' },
+  { name: 'show_on_board', description: 'Nakreslí na šachovnici šipky a zvýrazní pole. Používej průběžně při vysvětlování, ideálně ve chvíli, kdy o daném místě mluvíš. Barvy: green = plán/dobrý tah, red = hrozba/slabina, blue = alternativa, yellow = klíčové pole. Nejvýš 6 tvarů, každé volání nahradí předchozí.', parameters: { type: 'object', properties: { arrows: { type: 'array', items: { type: 'object', properties: { from: { type: 'string' }, to: { type: 'string' }, color: { type: 'string' } }, required: ['from', 'to'] } }, squares: { type: 'array', items: { type: 'object', properties: { square: { type: 'string' }, color: { type: 'string' } }, required: ['square'] } } } } },
+  { name: 'try_line', description: 'Ověří legalitu varianty v SAN (anglická písmena N,B,R,Q,K) od aktuální pozice. Každou konkrétní variantu, kterou chceš doporučit, nejdřív ověř.', parameters: { type: 'object', properties: { moves: { type: 'array', items: { type: 'string' } } }, required: ['moves'] } },
+  { name: 'play_line', description: 'Přehraje variantu tah po tahu na šachovnici (asi 1 tah za sekundu), aby ji žák viděl. Tahy v SAN od aktuální pozice, nejvýš 10. Po skončení se šachovnice za 4 s vrátí na původní pozici.', parameters: { type: 'object', properties: { moves: { type: 'array', items: { type: 'string' } } }, required: ['moves'] } },
+  { name: 'engine_eval', description: 'Stockfish: hodnocení pozice po zadaných tazích (prázdný seznam = aktuální pozice), 3 nejlepší pokračování v SAN a hodnocení v pěšcích z pohledu bílého. Použij, když si nejsi jistý.', parameters: { type: 'object', properties: { moves: { type: 'array', items: { type: 'string' } } } } }
+];
+async function runTool(name, args) {
+  const c = ctxNow(); if (!c) return { error: 'šachovnice není vidět' };
+  const pos = c.pos;
+  if (name === 'get_position') {
+    const legal = C.legal(pos).map(m => C.san(pos, m));
+    return { fen: C.fen(pos), naTahu: pos.turn === 'w' ? 'bílý' : 'černý', figury: describe(pos), tahyPartie: c.moves || '(výchozí pozice)', kontext: c.title + '. ' + (c.desc || ''), komentarKurzu: c.comment || '', znalosti: (c.knowledge || '').slice(0, 3000), legalniTahy: legal, utajeni: c.secret ? 'Žák právě hádá nebo opakuje tah: neprozrazuj konkrétní tah ani nekresli šipku řešení, jen naváděj otázkami.' : '' };
+  }
+  if (name === 'show_on_board') {
+    const ok = s => /^[a-h][1-8]$/.test(s || ''), cc = x => ({ green: 'g', red: 'r', blue: 'b', yellow: 'y' }[x] || 'g'), sh = [];
+    for (const a of args.arrows || []) if (ok(a.from) && ok(a.to)) sh.push({ type: 'arrow', from: C.sqIdx(a.from), to: C.sqIdx(a.to), color: cc(a.color) });
+    for (const q of args.squares || []) if (ok(q.square)) sh.push({ type: 'square', sq: C.sqIdx(q.square), color: cc(q.color) });
+    c.board.shapes(sh.slice(-6)); return { ok: true };
+  }
+  if (name === 'try_line') { const r = walk(pos, args.moves); return r.ok ? { ok: true, played: r.played, fenPo: C.fen(r.p), sach: C.inCheck(r.p, r.p.turn) } : { ok: false, played: r.played, nelegalni: r.illegal, legalniTady: r.legalHere }; }
+  if (name === 'play_line') {
+    const r = walk(pos, (args.moves || []).slice(0, 10)); if (!r.ok) return { ok: false, nelegalni: r.illegal, legalniTady: r.legalHere };
+    const b = c.board, s0 = b.state, snap = demoSnap = { pos: s0.pos, orient: s0.orient, last: s0.last, shapes: s0.shapes, interactive: s0.interactive };
+    (async () => { let p = pos; for (const m of r.ms) { await new Promise(x => setTimeout(x, 1000)); if (demoSnap !== snap) return; p = C.apply(p, m); b.set({ pos: p, last: m, shapes: [], interactive: false, orient: snap.orient }); } await new Promise(x => setTimeout(x, 4000)); if (demoSnap === snap) { b.set(snap); demoSnap = null; } })();
+    return { ok: true, played: r.played };
+  }
+  if (name === 'engine_eval') {
+    const r = walk(pos, args.moves || []); if (!r.ok) return { ok: false, nelegalni: r.illegal };
+    if (!window.Engine) return { ok: false, error: 'engine není' };
+    await Engine.boot(); if (Engine.status.kind !== 'stockfish') return { ok: false, error: 'Stockfish se nenačetl' };
+    const res = await Engine.analyse(r.p, { depth: 13, multipv: 3 }), sg = r.p.turn === 'w' ? 1 : -1;
+    return { ok: true, lines: res.lines.map(l => { let p = r.p; const san = []; for (const u of l.pv.slice(0, 6)) { const m = C.fromUci(p, u); if (!m) break; san.push(C.san(p, m)); p = C.apply(p, m); } return { tahy: san.join(' '), hodnoceni: l.mate != null ? 'mat' : (l.score * sg / 100).toFixed(2) }; }) };
+  }
+  return { error: 'neznámý nástroj' };
+}
+
+const SYSTEM = 'Jsi šachový trenér a s žákem vedeš živý hlasový rozhovor v češtině, jako by sis s ním povídal u šachovnice. Mluv přirozeně, česky, krátce (obvykle 1–4 věty), nech žáka mluvit a ptej se ho. Žák hraje na Lichessu rapid kolem 2100–2200, taktiku zvládá; za černé hraje francouzskou a slovanskou obranu, za bílé 1.e4. Chce hlavně rozumět idejím a plánům.\n' +
+  'Šachovnici vidí žák, ty ji znáš jen přes nástroj get_position: zavolej ho, než začneš mluvit o pozici, a znovu, kdykoli žák řekne, že táhl, nebo když dostaneš zprávu, že se pozice změnila. Nikdy si pozici nedomýšlej.\n' +
+  'Při vysvětlování průběžně kresli přes show_on_board (šipky plánů, ohrožená pole) přesně ve chvíli, kdy o nich mluvíš. Variantu ukazuj přes play_line. Konkrétní varianty ověřuj přes try_line, hodnocení přes engine_eval. Netvrď nic, co nemáš ověřené.\n' +
+  'Pole vyslovuj česky (é čtyři, ef tři), figury česky (jezdec, střelec, věž, dáma, král). Když dostaneš informaci „utajeni“, žák hádá tah: neprozrazuj ho.';
+
+/* ---------- connection ---------- */
+async function pickModel(key) {
+  const saved = LS('gemini-model'); if (saved) return saved;
+  try {
+    let r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200&key=' + encodeURIComponent(key));
+    if (!r.ok) r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', { headers: { 'x-goog-api-key': key } });
+    diag('seznam modelů: HTTP ' + r.status);
+    if (!r.ok) { try { diag((await r.text()).slice(0, 300)); } catch (e) {} return PREFERRED[0]; }
+    const j = await r.json(), names = (j.models || []).filter(m => (m.supportedGenerationMethods || []).includes('bidiGenerateContent')).map(m => m.name.replace(/^models\//, ''));
+    for (const p of PREFERRED) if (names.includes(p)) return p;
+    const audio = names.find(n => /native-audio|live/.test(n)); if (audio) return audio;
+    if (names.length) return names[0];
+  } catch (e) { if (e.bad) throw e; }
+  return PREFERRED[0];
+}
+function send(o) { if (S.ws && S.ws.readyState === 1) S.ws.send(JSON.stringify(o)); }
+function pushContext(note) {
+  const c = ctxNow(); if (!c || !S.ready) return;
+  send({ realtimeInput: { text: '[Informace z aplikace, nemusíš reagovat, pokud žák nemluví] ' + note + ' Aktuální tahy: ' + (c.moves || '(výchozí pozice)') + '.' } });
+}
+function watchBoard() {
+  const c = ctxNow(); if (!c) return;
+  const k = c.moves + '|' + c.title;
+  if (S.ctxKey && k !== S.ctxKey && S.ready && !demoSnap) pushContext('Pozice na šachovnici se změnila.');
+  S.ctxKey = k;
+}
+function connect(resume) {
+  const key = LS('gemini-key'); if (!key) { showKey(true); return; }
+  status(resume ? 'Obnovuji spojení…' : 'Připojuji…');
+  const ws = S.ws = new WebSocket(S.auth === 'token' ? WS.replace('BidiGenerateContent?key=', 'BidiGenerateContentConstrained?access_token=') + encodeURIComponent(key) : WS + encodeURIComponent(key)); S.ready = false;
+  ws.onerror = () => diag('chyba WebSocketu');
+  ws.onopen = () => {
+    diag('spojeno, posílám nastavení, model ' + S.model);
+    const setup = { model: 'models/' + S.model, generationConfig: { responseModalities: ['AUDIO'], }, systemInstruction: { parts: [{ text: SYSTEM }] }, tools: [{ functionDeclarations: TOOLS.map(t => JSON.parse(JSON.stringify(t).replace(/"type":"(\w+)"/g, (m, x) => '"type":"' + x.toUpperCase() + '"'))) }], inputAudioTranscription: {}, outputAudioTranscription: {}, contextWindowCompression: { slidingWindow: {} }, sessionResumption: S.handle ? { handle: S.handle } : {} };
+    send({ setup });
+  };
+  ws.onmessage = async ev => {
+    let m; try { m = JSON.parse(typeof ev.data === 'string' ? ev.data : await ev.data.text()); } catch (e) { return; }
+    if (m.setupComplete) diag('nastavení přijato');
+    if (m.error || m.status) diag('server: ' + JSON.stringify(m.error || m.status).slice(0, 300));
+    if (m.setupComplete) {
+      S.ready = true; S.retry = 0; status('Poslouchám. Mluv normálně, klidně mu skoč do řeči.');
+      if (!resume) send({ realtimeInput: { text: 'Žák právě zapnul hlasový rozhovor. Podívej se na pozici (get_position) a krátce ho česky pozdrav jednou větou, co na šachovnici vidíš.' } });
+    }
+    const sc = m.serverContent;
+    if (sc) {
+      if (sc.interrupted) { flushPlayback(); }
+      for (const p of (sc.modelTurn && sc.modelTurn.parts) || []) if (p.inlineData && p.inlineData.data) playPcm(p.inlineData.data);
+      if (sc.inputTranscription && sc.inputTranscription.text && S.st && !S.st.heard) { S.st.heard = 1; diag('server slyší (formát ' + S.st.fmt + ')'); }
+      if (sc.inputTranscription && sc.inputTranscription.text) logLine('u', sc.inputTranscription.text, true);
+      if (sc.outputTranscription && sc.outputTranscription.text) logLine('a', sc.outputTranscription.text, true);
+      if (sc.turnComplete) { lastU = null; lastA = null; }
+    }
+    if (m.toolCall) {
+      const out = [];
+      for (const f of m.toolCall.functionCalls || []) { let r; try { r = await runTool(f.name, f.args || {}); } catch (e) { r = { error: String(e && e.message || e) }; } out.push({ id: f.id, name: f.name, response: { result: r } }); }
+      send({ toolResponse: { functionResponses: out } });
+    }
+    if (m.sessionResumptionUpdate && m.sessionResumptionUpdate.resumable && m.sessionResumptionUpdate.newHandle) S.handle = m.sessionResumptionUpdate.newHandle;
+    if (m.goAway) { S.closing = true; try { ws.close(1000); } catch (e) {} if (S.mic) connect(true); }
+  };
+  ws.onclose = ev => {
+    diag('spojení zavřeno: kód ' + ev.code + (ev.reason ? ', ' + ev.reason : '') + ' (model ' + S.model + ', způsob ' + S.auth + ')');
+    if (S.ws === ws && !S.closing && !S.ready && S.mic) status('Google spojení odmítl (kód ' + ev.code + (ev.reason ? ': ' + ev.reason : '') + ').');
+    if (S.ws !== ws) return;
+    const why = (ev.reason || '').toLowerCase();
+    if (S.closing) { S.closing = false; return; }
+    if (!S.mic) return;
+    if (/quota|exhaust|rate|limit|429|billing/.test(why)) { stop(); status('Bezplatný limit je na dnešek vyčerpaný. Trenér se pozastavil, zítra půjde znovu. Nic se neplatí.'); return; }
+    if ((/api key|permission|denied|invalid|unauthenticated|credential/.test(why) || ev.code === 1007) && S.auth !== 'token' && !S.ready) { S.auth = 'token'; connect(false); return; }
+    if (/api key|permission|denied|invalid|unauthenticated|credential/.test(why) || ev.code === 1007) { stop(); status('Klíč nefunguje (' + ev.reason + '). Zkontroluj ho v Google AI Studio.'); return; }
+    if (/model|not found|not supported/.test(why) && !resume) { const i = PREFERRED.indexOf(S.model); LS('gemini-model', null); if (i >= 0 && i < PREFERRED.length - 1) { S.model = PREFERRED[i + 1]; connect(false); return; } }
+    if (S.retry++ < 3) { setTimeout(() => S.mic && connect(!!S.handle), 800 * S.retry); return; }
+    stop(); status('Spojení se přerušilo' + (ev.reason ? ': ' + ev.reason : '.') + ' Zkus to znovu.');
+  };
+}
+
+async function start() {
+  const key = LS('gemini-key'); if (!key) { showKey(true); return; }
+  if (usage() > 60 * 60 * 3) status('Dnes už máš přes 3 hodiny; bezplatný limit může brzy dojít.');
+  $('.lgo').disabled = true; status('Zapínám mikrofon…');
+  try {
+    S.ctxOut = new AudioContext({ sampleRate: 24000 }); S.ctxIn = new AudioContext();
+    await Promise.all([S.ctxOut.resume(), S.ctxIn.resume()]);
+    S.mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
+  } catch (e) { $('.lgo').disabled = false; status('Mikrofon není dostupný: ' + (e && e.name === 'NotAllowedError' ? 'prohlížeč ho nepovolil.' : (e && e.message || e))); S.mic = null; return; }
+  status('Hledám dostupný model…');
+  S.model = await pickModel(key).catch(() => PREFERRED[0]); S.auth = 'key'; diag('vybraný model: ' + S.model);
+  S.src = S.ctxIn.createMediaStreamSource(S.mic);
+  const tr = S.mic.getAudioTracks()[0];
+  diag('mikrofon: ' + (tr ? tr.label + ', stav ' + tr.readyState + (tr.muted ? ', ZTLUMENÝ systémem' : '') : 'žádná stopa') + '; vstupní zvuk ' + S.ctxIn.sampleRate + ' Hz, stav ' + S.ctxIn.state);
+  S.st = { n: 0, sent: 0, peak: 0, loud: 0, heard: 0, fmt: 'audio' };
+  const onChunk = d => {
+    $('.lmeter i').style.width = Math.min(100, d.lvl * 400) + '%';
+    S.st.n++; S.st.peak = Math.max(S.st.peak, d.lvl); if (d.lvl > 0.02) S.st.loud++;
+    if (S.ready && !S.muted) {
+      S.st.sent++;
+      const data = b64(d.pcm), mimeType = 'audio/pcm;rate=16000';
+      send(S.st.fmt === 'audio' ? { realtimeInput: { audio: { data, mimeType } } } : { realtimeInput: { mediaChunks: [{ data, mimeType }] } });
+      /* about 12 s of speech sent and nothing heard: try the other message format */
+      if (S.st.loud > 120 && !S.st.heard) { S.st.fmt = S.st.fmt === 'audio' ? 'mediaChunks' : 'audio'; S.st.loud = 0; diag('server nic neslyšel, zkouším formát ' + S.st.fmt); }
+    }
+  };
+  clearInterval(S.stTimer);
+  S.stTimer = setInterval(() => {
+    if (!S.st || !S.ctxIn) return;
+    if (S.ctxIn.state !== 'running') S.ctxIn.resume().catch(() => {});
+    diag('zvuk za 5 s: ' + S.st.n + ' bloků, odesláno ' + S.st.sent + ', max. hlasitost ' + S.st.peak.toFixed(3) + ', kontext ' + S.ctxIn.state + (S.muted ? ', ztlumeno' : '') + (S.ready ? '' : ', spojení nepřipraveno'));
+    S.st.n = 0; S.st.sent = 0; S.st.peak = 0;
+  }, 5000);
+  let wl = false;
+  for (const url of [() => URL.createObjectURL(new Blob([WORKLET], { type: 'application/javascript' })), () => 'data:application/javascript;base64,' + btoa(WORKLET)]) {
+    try { await S.ctxIn.audioWorklet.addModule(url()); wl = true; break; } catch (e) { diag('worklet nešel: ' + (e && e.message || e)); }
+  }
+  if (wl) { S.node = new AudioWorkletNode(S.ctxIn, 'pcm16'); S.src.connect(S.node); const g = S.ctxIn.createGain(); g.gain.value = 0; S.node.connect(g); g.connect(S.ctxIn.destination); S.node.port.onmessage = e => onChunk(e.data); diag('zvuk: AudioWorklet'); }
+  else {
+    /* fallback for pages opened from a file: ScriptProcessorNode */
+    const sp = S.node = S.ctxIn.createScriptProcessor(4096, 1, 1), r = S.ctxIn.sampleRate / 16000; let acc = 0, buf = [];
+    sp.onaudioprocess = e => {
+      const x = e.inputBuffer.getChannelData(0);
+      for (let k = 0; k < x.length; k++) { acc += 1; if (acc >= r) { acc -= r; buf.push(x[k]); } }
+      if (buf.length >= 1600) { const o = new Int16Array(buf.length); let en = 0; for (let k = 0; k < buf.length; k++) { const v = Math.max(-1, Math.min(1, buf[k])); o[k] = v * 32767; en += v * v; } onChunk({ pcm: o.buffer, lvl: Math.sqrt(en / buf.length) }); buf = []; }
+    };
+    const mute = S.ctxIn.createGain(); mute.gain.value = 0; S.src.connect(sp); sp.connect(mute); mute.connect(S.ctxIn.destination);
+    diag('zvuk: ScriptProcessor (záložní)');
+  }
+  S.t0 = Date.now(); S.handle = null; S.retry = 0;
+  connect(false);
+  $('.lgo').disabled = false; $('.lgo').textContent = 'Ukončit rozhovor'; $('.lgo').classList.add('on'); $('.lmute').hidden = false;
+  S.watch = setInterval(watchBoard, 700);
+}
+function stopAudio() {
+  try { S.mic && S.mic.getTracks().forEach(t => t.stop()); } catch (e) {}
+  try { S.ctxIn && S.ctxIn.close(); } catch (e) {} try { S.ctxOut && S.ctxOut.close(); } catch (e) {}
+  S.mic = S.ctxIn = S.ctxOut = S.node = S.src = null; S.playing = []; S.playAt = 0;
+}
+function stop() {
+  if (S.t0) { addUsage(Math.round((Date.now() - S.t0) / 1000)); S.t0 = 0; }
+  clearInterval(S.watch); clearInterval(S.stTimer); const ws = S.ws; S.ws = null; S.ready = false; try { ws && ws.close(1000); } catch (e) {}
+  stopAudio(); $('.lmeter i').style.width = '0';
+  $('.lgo').textContent = '🎙︎ Začít mluvit'; $('.lgo').classList.remove('on'); $('.lmute').hidden = true; S.muted = false; $('.lmute').textContent = 'Ztlumit mikrofon';
+  const m = Math.round(usage() / 60); status('Rozhovor ukončen. Dnes celkem ' + m + ' min.');
+}
+$('.lgo').onclick = () => { if (S.mic) stop(); else start().catch(e => { $('.lgo').disabled = false; status('Chyba při startu: ' + (e && e.message || e)); }); };
+$('.lmute').onclick = () => { S.muted = !S.muted; $('.lmute').textContent = S.muted ? 'Zapnout mikrofon' : 'Ztlumit mikrofon'; status(S.muted ? 'Mikrofon ztlumen.' : 'Poslouchám.'); };
+window.addEventListener('pagehide', () => { if (S.mic) stop(); });
+setTimeout(place, 300);
+}

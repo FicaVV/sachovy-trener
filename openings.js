@@ -1,0 +1,415 @@
+/* School of openings v2: repertoire trees (chapters merged into one tree per opening), idea guides, traps,
+   branch drill with spaced repetition, Stockfish comparison of off-repertoire moves, tutor dialogue. */
+{
+const A = window.APP, C = A.C, R = window.REPERTOIRE, esc = A.esc, fig = A.fig;
+const INTERVALS = [0, 1, 3, 7, 14, 30, 60];
+const FREQ = { 3: 'častý', 2: 'občas', 1: 'zřídka' };
+const sec = document.createElement('section'); sec.className = 'view'; sec.id = 'v-zahajeni';
+sec.innerHTML = '<div class="gv"><div><div class="pl"><span id="oTop"></span><span class="res" id="oInfo"></span></div><div id="oBoard"></div>' +
+  '<div class="ctl"><button id="oFirst" aria-label="Na začátek">⏮</button><button id="oPrev" aria-label="Předchozí tah">◀</button><button id="oNext" aria-label="Další tah">▶</button><button id="oLast" aria-label="Na konec větve">⏭</button><button id="oFlip" aria-label="Otočit šachovnici">⇅</button></div>' +
+  '<p class="small muted" id="oEval" style="margin:8px 2px 0;min-height:1.5em"></p></div>' +
+  '<div class="side"><div class="card ghead"><div class="muted small" id="oCrumb">Škola zahájení</div><h2 id="oTitle">Tvůj repertoár</h2><div class="muted small" id="oSub"></div></div>' +
+  '<div class="card" id="oCard"><div class="tabs" role="tablist" id="oTabs" hidden><button data-t="tree">Strom</button><button data-t="guide">Průvodce</button><button data-t="traps">Pasti</button></div><div class="pane" id="oPane"></div></div><div class="card" id="oTutor"></div></div></div>';
+document.querySelector('main').appendChild(sec);
+const $ = s => sec.querySelector(s);
+
+/* ---------- data: trees ---------- */
+const toPgn = c => c.pgn || c.moves.split(' ').map((m, i) => m + (c.notes && c.notes[i + 1] ? ' {' + c.notes[i + 1].replace(/[{}]/g, '') + '}' : '')).join(' ');
+function playMoves(s) { let p = C.start(); const out = []; for (const t of (s || '').split(/\s+/).filter(Boolean)) { const m = C.parseSan(p, t); if (!m) break; out.push({ move: m, before: p }); p = C.apply(p, m); } return { pos: p, list: out }; }
+function parseShapeList(s) {
+  const out = []; if (!s) return out;
+  for (const t of s.split(',').map(x => x.trim()).filter(Boolean)) {
+    const col = { G: 'g', R: 'r', Y: 'y', B: 'b' }[t[0]] || 'g';
+    if (t.length >= 5) out.push({ type: 'arrow', color: col, from: C.sqIdx(t.slice(1, 3)), to: C.sqIdx(t.slice(3, 5)) });
+    else out.push({ type: 'square', color: col, sq: C.sqIdx(t.slice(1, 3)) });
+  }
+  return out;
+}
+function buildTree(o) {
+  const root = { pos: C.start(), children: [], parent: null, ply: 0, comment: '', shapes: [], chapters: [], freq: 0, op: o };
+  for (const c of o.chapters) {
+    let g; try { g = C.parsePGN(toPgn(c))[0]; } catch (e) { console.warn('chapter', c.id, e); continue; }
+    let cur = root, n = g.root; const path = [];
+    root.chapters.push(c.id);
+    while (n.children.length) {
+      n = n.children[0];
+      let ch = cur.children.find(x => x.san === n.san);
+      let txt = n.comment || '', fq = 0;
+      txt = txt.replace(/\[%f\s+(\d)\]/g, (_, d) => { fq = +d; return ''; }).replace(/\s+/g, ' ').trim();
+      if (!ch) { ch = { san: n.san, move: n.move, pos: n.pos, children: [], parent: cur, ply: n.ply, comment: '', shapes: [], chapters: [], freq: 0, op: o }; cur.children.push(ch); }
+      if (txt && !ch.comment) ch.comment = txt;
+      if (n.shapes && n.shapes.length && !ch.shapes.length) ch.shapes = n.shapes;
+      if (fq && !ch.freq) ch.freq = fq;
+      ch.chapters.push(c.id); path.push(ch); cur = ch;
+    }
+    c.path = path; c.op = o;
+  }
+  let s = root; for (const t of (o.start || '').split(' ').filter(Boolean)) { const ch = s.children.find(x => x.san === t); if (!ch) break; s = ch; }
+  o.root = root; o.startNode = s;
+  return root;
+}
+const OPS = R.openings; OPS.forEach(buildTree);
+const ARCH = { id: 'arch', name: R.archive.name, side: 'b', group: 'arch', chapters: R.archive.chapters, intro: 'Linie z prozatímního repertoáru. Nepočítají se do opakování, ale můžeš si je kdykoli projít.', guide: null, traps: [] };
+buildTree(ARCH);
+const ALL = OPS.concat([ARCH]);
+const CH = {}; ALL.forEach(o => o.chapters.forEach(c => { if (c.path) CH[c.id] = c; }));
+const ACTIVE = R.lines.map(l => l.id).filter(id => CH[id]);
+
+/* ---------- progress ---------- */
+const card = id => A.P.rep[id] || null;
+const learned = id => !!A.P.rep[id];
+const isDue = id => { const c = card(id); return !!c && (!c.due || c.due <= A.todayKey()); };
+const addDays = n => { const d = new Date(); d.setDate(d.getDate() + n); return A.todayKey(d); };
+const dueIds = () => ACTIVE.filter(isDue).sort((a, b) => (card(a).due || '').localeCompare(card(b).due || ''));
+const newIds = () => ACTIVE.filter(id => !learned(id));
+const posKey = p => C.fen(p).split(' ').slice(0, 4).join(' ');
+A.P.notes = A.P.notes || {};
+
+/* ---------- state ---------- */
+const S = { mode: 'list', op: null, node: null, off: [], tab: 'tree', orient: 'w', focus: null, plan: null, evalMsg: '', drill: null, trap: null };
+const board = A.Board($('#oBoard'), { id: A.newBoardId(), onMove: m => onMove(m), onSwipe: d => step(d) });
+const label = (ply, san) => (ply % 2 ? ((ply + 1) / 2) + '.' : (ply / 2) + '…') + fig(san);
+const plain = (ply, san) => (ply % 2 ? ((ply + 1) / 2) + '.' : (ply / 2) + '...') + san;
+const pathOf = n => { const a = []; while (n && n.parent) { a.unshift(n); n = n.parent; } return a; };
+function curPos() {
+  if (S.mode === 'drill') { const d = S.drill; return d.k === 0 ? C.start() : d.ch.path[d.k - 1].pos; }
+  if (S.mode === 'trap') return S.trap.pos;
+  if (S.plan) return S.plan.pos;
+  if (S.off.length) return S.off[S.off.length - 1].pos;
+  return S.node ? S.node.pos : C.start();
+}
+function curMovesText() {
+  if (S.mode === 'drill') return S.drill.ch.path.slice(0, S.drill.k).map(n => plain(n.ply, n.san)).join(' ');
+  if (S.mode === 'trap') return S.trap.text;
+  if (S.plan) return S.plan.text;
+  const a = S.node ? pathOf(S.node).map(n => plain(n.ply, n.san)) : [];
+  return a.concat(S.off.map(x => plain(x.ply, x.san))).join(' ');
+}
+function knowledge() {
+  const o = S.op; if (!o) return 'Žák je v přehledu repertoáru. Za bílé hraje 1.e4 (italská, Alapin proti sicilské), za černé francouzskou obranu (klasický systém 3…Nf6), slovanskou obranu a proti 1.c4 a 1.Nf3 sestavu …d5 a …c6.';
+  const out = ['Zahájení: ' + o.name + ' (žák hraje za ' + (o.side === 'w' ? 'bílé' : 'černé') + '). ' + (o.intro || '')];
+  if (o.guide) { out.push('Struktura: ' + o.guide.structure); out.push('Hlavní plány: ' + o.guide.plans.map(p => p.t + ': ' + p.txt).join(' | ')); }
+  if (S.mode === 'open' && S.node && !S.off.length && !S.plan) {
+    if (S.node.children.length) out.push('Repertoárová pokračování z této pozice: ' + S.node.children.map(ch => ch.san + (ch.freq ? ' (' + FREQ[ch.freq] + ')' : '') + (ch.comment ? ': ' + ch.comment : '')).join(' | '));
+  }
+  if (S.mode === 'open' && S.off.length) out.push('Žák opustil repertoár tahy ' + S.off.map(x => x.san).join(' ') + '. Poslední pozice v repertoáru byla po tazích ' + pathOf(S.node).map(n => n.san).join(' ') + '.');
+  const notes = A.P.notes[posKey(curPos())]; if (notes && notes.length) out.push('Žákovy uložené poznámky k této pozici: ' + notes.map(n => n.a).join(' | ').slice(0, 1200));
+  return out.join('\n');
+}
+const tutor = A.Tutor($('#oTutor'), () => {
+  const pos = curPos();
+  const secret = S.mode === 'drill' || (S.mode === 'trap' && !S.trap.done);
+  return { pos, ply: 1, openingEnd: 99, title: S.op ? 'Škola zahájení: ' + S.op.name : 'Škola zahájení',
+    desc: S.mode === 'drill' ? 'Žák opakuje větev zpaměti.' : S.mode === 'trap' ? 'Žák řeší past: ' + S.trap.t.title + '.' : 'Žák prochází repertoár a ptá se trenéra.',
+    moves: curMovesText(), comment: S.mode === 'open' && S.node && !S.off.length && !S.plan ? S.node.comment : '', secret, shapes: [], knowledge: knowledge(),
+    onSave: S.mode === 'open' ? (q, a) => { const k = posKey(pos); (A.P.notes[k] = A.P.notes[k] || []).push({ q, a, d: A.todayKey() }); A.save(); if (S.mode === 'open' && S.tab === 'tree') renderOpen(); A.toast('Uloženo k pozici.'); } : null };
+}, () => board);
+
+/* ---------- drawing ---------- */
+function draw(shapes) {
+  const pos = curPos();
+  let last = null;
+  if (S.mode === 'drill') { const d = S.drill; last = d.k ? d.ch.path[d.k - 1].move : null; }
+  else if (S.mode === 'trap') last = S.trap.last;
+  else if (S.plan) last = S.plan.last;
+  else if (S.off.length) last = S.off[S.off.length - 1].move;
+  else if (S.node && S.node.move) last = S.node.move;
+  const sh = shapes || (S.plan ? S.plan.shapes : S.mode === 'open' && S.node && !S.off.length ? S.node.shapes : []);
+  board.set({ pos, orient: S.orient, last, shapes: sh || [], interactive: S.mode !== 'list' });
+  const side = S.op ? S.op.side : null;
+  $('#oTop').textContent = S.mode === 'trap' ? 'Hledáš tah za ' + (S.trap.t.find === 'w' ? 'bílé' : 'černé') : side ? (side === 'w' ? 'Hraješ za bílé' : 'Hraješ za černé') : '';
+  $('#oInfo').textContent = S.mode === 'drill' ? 'Tah ' + S.drill.k + ' / ' + S.drill.ch.path.length : '';
+  $('#oEval').textContent = S.evalMsg || '';
+}
+function setTabs(on) {
+  $('#oTabs').hidden = !on;
+  $('#oTabs').querySelectorAll('button').forEach(b => { b.classList.toggle('on', b.dataset.t === S.tab); b.setAttribute('aria-selected', b.dataset.t === S.tab); });
+  $('#oTabs').querySelector('[data-t="traps"]').hidden = !(S.op && S.op.traps && S.op.traps.length);
+  $('#oTabs').querySelector('[data-t="guide"]').hidden = !(S.op && S.op.guide);
+}
+$('#oTabs').querySelectorAll('button').forEach(b => b.onclick = () => { S.tab = b.dataset.t; S.plan = null; S.evalMsg = ''; renderOpen(); });
+
+/* ---------- list ---------- */
+function opStats(o) {
+  const ids = o.chapters.map(c => c.id);
+  return { n: ids.length, known: ids.filter(id => (card(id) || {}).box >= 3).length, learnedN: ids.filter(learned).length, due: o === ARCH ? 0 : ids.filter(isDue).length };
+}
+function renderList() {
+  S.mode = 'list'; S.op = null; S.node = null; S.off = []; S.plan = null; S.evalMsg = ''; S.orient = 'w'; S.focus = null; draw(); setTabs(false);
+  const due = dueIds(), nw = newIds();
+  $('#oCrumb').textContent = 'Škola zahájení'; $('#oTitle').textContent = 'Tvůj repertoár';
+  $('#oSub').textContent = 'Za černé hraješ francouzskou a slovanskou obranu. Každé zahájení je strom: tvoje tahy jsou pevné, soupeřovy se větví.';
+  const grp = g => '<h3 style="margin-top:16px">' + esc(g.name) + '</h3>' + OPS.filter(o => o.group === g.id).map(opRow).join('');
+  $('#oPane').innerHTML = '<div class="row" style="margin-bottom:6px"><button class="btn pri" id="oDue"' + (due.length ? '' : ' disabled') + '>Opakovat, co je na řadě (' + due.length + ')</button>' +
+    (nw.length ? '<button class="btn" id="oNew">Naučit novou větev</button>' : '') + '</div>' +
+    '<p class="small muted" style="margin:6px 0 0">' + ACTIVE.length + ' větví celkem, ' + ACTIVE.filter(learned).length + ' rozpracovaných, ' + ACTIVE.filter(id => (card(id) || {}).box >= 3).length + ' zvládnutých. Novou větev si nejdřív projdi, pak se zařadí do opakování.</p>' +
+    R.groups.map(grp).join('') +
+    '<details style="margin-top:18px"><summary class="small muted" style="cursor:pointer;min-height:32px">' + esc(ARCH.name) + '</summary>' + opRow(ARCH) + '</details>';
+  $('#oDue').onclick = () => startDrill(due);
+  if ($('#oNew')) $('#oNew').onclick = () => { const id = nw.find(i => CH[i].op.side === 'b') || nw[0]; openOp(CH[id].op, { focus: id }); };
+  $('#oPane').querySelectorAll('[data-op]').forEach(b => b.onclick = () => openOp(ALL.find(o => o.id === b.dataset.op)));
+  $('#oPane').querySelectorAll('[data-drillop]').forEach(b => b.onclick = () => {
+    const o = ALL.find(x => x.id === b.dataset.drillop), ids = o.chapters.map(c => c.id);
+    startDrill(ids.filter(isDue).concat(ids.filter(id => learned(id) && !isDue(id))).concat(ids.filter(id => !learned(id))).slice(0, 6));
+  });
+}
+function opRow(o) {
+  const st = opStats(o);
+  return '<div class="lrow"><div><b>' + esc(o.name) + '</b><div class="muted small">' + st.n + ' větví · zvládnuto ' + st.known + ' · rozpracováno ' + st.learnedN + (st.due ? ' · <span style="color:var(--red)">na řadě ' + st.due + '</span>' : '') + '</div></div>' +
+    '<div class="row"><button class="btn" data-op="' + o.id + '">Otevřít</button><button class="btn" data-drillop="' + o.id + '">Procvičit</button></div></div>';
+}
+
+/* ---------- opening (tree / guide / traps) ---------- */
+function openOp(o, opt = {}) {
+  S.mode = 'open'; S.op = o; S.off = []; S.plan = null; S.evalMsg = ''; S.tab = 'tree'; S.orient = o.side; S.focus = opt.focus || null;
+  S.node = opt.focus ? o.root : o.startNode; tutor.reset(); if (window.Engine) Engine.boot(); renderOpen();
+  if (opt.focus) A.toast('Projdi větev šipkou ▶ nebo táhni sám.');
+}
+function focusChild(n) {
+  if (S.focus) { const c = CH[S.focus]; if (c && c.op === S.op) { if (n === c.op.root) return c.path[0]; const i = c.path.indexOf(n); if (i >= 0 && c.path[i + 1]) return c.path[i + 1]; } }
+  return n.children[0] || null;
+}
+function step(d) {
+  if (S.mode !== 'open' || S.tab !== 'tree') return;
+  S.plan = null; S.evalMsg = '';
+  if (S.off.length) { if (d < 0) S.off = d === -2 ? [] : S.off.slice(0, -1); renderOpen(); return; }
+  if (d === -2) S.node = S.op.root;
+  else if (d === -1) { if (S.node.parent) S.node = S.node.parent; }
+  else if (d === 1) { const n = focusChild(S.node); if (n) S.node = n; }
+  else if (d === 2) { let n; while ((n = focusChild(S.node))) S.node = n; }
+  markLearned(); renderOpen();
+}
+function markLearned() {
+  if (S.node.children.length || S.op === ARCH) return;
+  for (const id of S.node.chapters) {
+    const c = CH[id];
+    if (c && c.path[c.path.length - 1] === S.node && !learned(id) && ACTIVE.includes(id)) { A.P.rep[id] = { box: 0, due: A.todayKey() }; A.save(); A.toast('Větev „' + c.name + '“ je zařazená do opakování.'); }
+  }
+}
+$('#oFirst').onclick = () => step(-2); $('#oPrev').onclick = () => step(-1); $('#oNext').onclick = () => step(1); $('#oLast').onclick = () => step(2);
+$('#oFlip').onclick = () => { S.orient = S.orient === 'w' ? 'b' : 'w'; draw(); };
+
+let IDS = new Map(), RID = new Map(), idc = 0;
+function idOf(n) { if (!IDS.has(n)) { IDS.set(n, ++idc); RID.set(idc, n); } return IDS.get(n); }
+function treeHtml(o) {
+  const cur = S.off.length ? null : S.node;
+  const tok = (n, forceNum) => {
+    const num = n.ply % 2 ? '<span class="num">' + (n.ply + 1) / 2 + '.</span>' : forceNum ? '<span class="num">' + n.ply / 2 + '…</span>' : '';
+    const mine = (n.ply % 2 === 1) === (o.side === 'w');
+    return num + '<span class="mv' + (n === cur ? ' cur' : '') + (mine ? ' mine' : '') + '" data-id="' + idOf(n) + '">' + esc(fig(n.san)) + '</span>' + ' ';
+  };
+  function from(parent, fn) {
+    let h = '', p = parent;
+    while (p.children.length) {
+      const main = p.children[0], alts = p.children.slice(1);
+      h += tok(main, fn); fn = false;
+      for (const v of alts) { h += '<span class="var">(' + tok(v, true) + from(v, false) + ')</span>'; fn = true; }
+      p = main;
+    }
+    return h;
+  }
+  return from(o.root, true);
+}
+
+function renderOpen() {
+  if (S.mode !== 'open') return;
+  const o = S.op; setTabs(true); draw();
+  $('#oCrumb').innerHTML = '<a href="#zahajeni" id="oHome">Škola zahájení</a> · ' + (o.side === 'w' ? 'za bílé' : 'za černé');
+  $('#oHome').onclick = e => { e.preventDefault(); renderList(); };
+  $('#oTitle').textContent = o.name;
+  $('#oSub').textContent = S.tab === 'tree' ? (S.focus && CH[S.focus] ? 'Procházíš větev „' + CH[S.focus].name + '“. ' : '') + 'Táhni na šachovnici, klikej na tahy nebo jdi šipkou ▶.' : S.tab === 'guide' ? 'Ideje, plány a typické chyby. Tlačítkem Ukázat se pozice objeví na šachovnici.' : 'Najdi tah, který past vyřeší.';
+  if (S.tab === 'guide') return renderGuide();
+  if (S.tab === 'traps') return renderTraps();
+  const n = S.node, mineNext = n.pos.turn === o.side;
+  const notes = A.P.notes[posKey(curPos())] || [];
+  let head;
+  if (S.off.length) head = '<p class="note fb-no" style="font-weight:400"><b>Mimo repertoár:</b> ' + esc(S.off.map(x => label(x.ply, x.san)).join(' ')) + '. Zeptej se lektora, jak tu hrát, nebo se vrať šipkou ◀.</p>';
+  else head = '<p class="note"><b>' + esc(n.ply ? label(n.ply, n.san) : 'Výchozí pozice') + '</b>' + (n.comment ? '<br>' + esc(n.comment) : (n === o.startNode || !n.ply ? '<br>' + esc(o.intro || '') : '')) + '</p>';
+  let next = '';
+  if (!S.off.length) {
+    if (n.children.length) {
+      next = '<div class="small muted" style="margin-bottom:4px">' + (mineNext ? 'Tvůj tah v repertoáru:' : 'Soupeř může hrát:') + '</div><div class="row nx">' +
+        n.children.map(ch => '<button class="btn sm" data-go="' + idOf(ch) + '">' + esc(fig(ch.san)) + (ch.freq && !mineNext ? ' <span class="muted small">' + FREQ[ch.freq] + '</span>' : '') + '</button>').join('') + '</div>';
+    } else {
+      const devs = n.chapters.map(id => CH[id]).filter(c => c && c.dev && c.path[c.path.length - 1] === n).flatMap(c => c.dev);
+      next = '<p class="small muted" style="margin:0">Konec větve. Tady začíná střední hra, zeptej se lektora na plány.</p>' + (devs.length ? '<h3 style="margin-top:12px">Co když soupeř uhne</h3><ul class="ideas">' + devs.map(t => '<li>' + esc(t) + '</li>').join('') + '</ul>' : '');
+    }
+  }
+  const chs = n.chapters.map(id => CH[id]).filter(Boolean);
+  const chList = '<details class="chs"' + (chs.length <= 6 && !S.focus ? ' open' : '') + '><summary><b>Větve z této pozice (' + chs.length + ')</b></summary>' + chs.map(c => {
+    const cd = card(c.id);
+    return '<div class="lrow"><div><b>' + esc(c.name) + '</b><div class="muted small">' + (cd ? 'přihrádka ' + cd.box + '/6' + (isDue(c.id) && o !== ARCH ? ' · <span style="color:var(--red)">na řadě</span>' : '') : 'nová') + (S.focus === c.id ? ' · procházíš' : '') + '</div></div>' +
+      '<div class="row"><button class="btn" data-learn="' + c.id + '">Projít</button><button class="btn" data-drill="' + c.id + '">Procvičit</button></div></div>';
+  }).join('') + '</details>';
+  const notesH = notes.length ? '<h3 style="margin-top:12px">Tvoje poznámky k pozici</h3>' + notes.map((x, i) => '<div class="pin"><div class="small muted">' + esc(x.q) + '</div><div style="white-space:pre-wrap">' + esc(x.a) + '</div><button class="lnk small" data-unpin="' + i + '">Smazat</button></div>').join('') : '';
+  $('#oPane').innerHTML = head + next + notesH +
+    '<div class="moves tree" style="margin-top:12px">' + treeHtml(o) + '</div>' + chList +
+    '<div class="row" style="margin-top:12px"><button class="btn" id="oBack">Zpět na repertoár</button></div>';
+  $('#oPane').querySelectorAll('[data-id]').forEach(e => e.onclick = () => { S.node = RID.get(+e.dataset.id); S.off = []; S.evalMsg = ''; markLearned(); renderOpen(); });
+  $('#oPane').querySelectorAll('[data-go]').forEach(e => e.onclick = () => { S.node = RID.get(+e.dataset.go); S.evalMsg = ''; markLearned(); renderOpen(); });
+  $('#oPane').querySelectorAll('[data-learn]').forEach(b => b.onclick = () => { S.focus = b.dataset.learn; S.node = S.op.root; S.off = []; S.evalMsg = ''; renderOpen(); A.toast('Projdi větev šipkou ▶ nebo táhni sám.'); });
+  $('#oPane').querySelectorAll('[data-drill]').forEach(b => b.onclick = () => startDrill([b.dataset.drill]));
+  $('#oPane').querySelectorAll('[data-unpin]').forEach(b => b.onclick = () => { const k = posKey(curPos()); A.P.notes[k].splice(+b.dataset.unpin, 1); if (!A.P.notes[k].length) delete A.P.notes[k]; A.save(); renderOpen(); });
+  $('#oBack').onclick = renderList;
+  const c = $('#oPane .mv.cur'), box = $('#oPane .moves');
+  if (c && box) box.scrollTop = Math.max(0, c.offsetTop - box.offsetTop - box.clientHeight / 2);
+}
+function renderGuide() {
+  const g = S.op.guide;
+  const sec2 = (t, arr) => arr && arr.length ? '<h3 style="margin-top:14px">' + t + '</h3><ul class="ideas">' + arr.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>' : '';
+  $('#oPane').innerHTML = '<p style="margin-top:0">' + esc(S.op.intro) + '</p><h3>Pěšcová struktura</h3><p>' + esc(g.structure) + '</p><h3 style="margin-top:14px">Plány</h3>' +
+    g.plans.map((p, i) => '<div class="plan' + (S.plan && S.plan.i === i ? ' on' : '') + '"><b>' + esc(p.t) + '</b><p style="margin:4px 0 6px">' + esc(p.txt) + '</p><button class="btn sm" data-plan="' + i + '">Ukázat na šachovnici</button></div>').join('') +
+    sec2('Typické manévry', g.maneuvers) + sec2('Taktické motivy', g.tactics) + sec2('Typické koncovky', g.endgames) + sec2('Časté chyby na tvé úrovni', g.mistakes) +
+    '<div class="row" style="margin-top:12px"><button class="btn pri" id="oQuiz">Vyzkoušej mě z plánů</button><button class="btn" id="oBack">Zpět na repertoár</button></div>';
+  $('#oPane').querySelectorAll('[data-plan]').forEach(b => b.onclick = () => {
+    const i = +b.dataset.plan, p = g.plans[i], r = playMoves(p.moves), lm = r.list[r.list.length - 1];
+    S.plan = { i, pos: r.pos, shapes: parseShapeList(p.shapes), last: lm ? lm.move : null, text: r.list.map((x, k) => plain(k + 1, C.san(x.before, x.move))).join(' ') };
+    renderOpen();
+  });
+  $('#oQuiz').onclick = () => tutor.ask('Vyzkoušej mě: polož mi jednu otázku k plánům a idejím tohoto zahájení v pozici na šachovnici. Neprozrazuj odpověď a počkej, co odpovím.', 'Vyzkoušej mě z plánů', 'quiz');
+  $('#oBack').onclick = renderList;
+}
+function renderTraps() {
+  $('#oPane').innerHTML = '<p class="muted small" style="margin-top:0">Každá past je pozice z tvého repertoáru, kde jedna strana udělala přirozenou chybu. Najdi tah, který ji potrestá, a zapamatuj si, čeho se vyvarovat.</p>' +
+    S.op.traps.map(t => '<div class="lrow"><div><b>' + esc(t.title) + '</b><div class="muted small">' + ((A.P.traps || {})[t.id] ? 'vyřešeno' : 'nevyřešeno') + ' · najdi tah za ' + (t.find === 'w' ? 'bílé' : 'černé') + '</div></div><button class="btn" data-trap="' + t.id + '">Řešit</button></div>').join('') +
+    '<div class="row" style="margin-top:12px"><button class="btn" id="oBack">Zpět na repertoár</button></div>';
+  $('#oPane').querySelectorAll('[data-trap]').forEach(b => b.onclick = () => startTrap(S.op.traps.find(t => t.id === b.dataset.trap)));
+  $('#oBack').onclick = renderList;
+}
+
+/* ---------- traps ---------- */
+function startTrap(t) {
+  const r = playMoves(t.moves), lm = r.list[r.list.length - 1];
+  S.mode = 'trap'; S.orient = t.find; S.evalMsg = '';
+  S.trap = { t, pos: r.pos, last: lm ? lm.move : null, done: false, tries: 0, msg: 'Na tahu jsou ' + (t.find === 'w' ? 'bílí' : 'černí') + '. Najdi nejsilnější tah.', cls: '', text: r.list.map((x, k) => plain(k + 1, C.san(x.before, x.move))).join(' ') };
+  tutor.reset(); renderTrap();
+}
+function renderTrap() {
+  const s = S.trap; draw(); setTabs(false);
+  $('#oTitle').textContent = s.t.title; $('#oSub').textContent = 'Past · ' + S.op.name;
+  $('#oPane').innerHTML = '<p class="small muted" style="margin-top:0">' + esc(s.text) + '</p><p class="note ' + s.cls + '" style="font-weight:400">' + esc(s.msg) + '</p>' +
+    '<div class="row">' + (s.done ? '' : '<button class="btn" id="tHint">Nápověda</button><button class="btn" id="tShow">Ukaž řešení</button>') + '<button class="btn" id="tBack">Zpět na pasti</button></div>';
+  if ($('#tHint')) $('#tHint').onclick = () => { const m = C.parseSan(s.pos, s.t.solution); draw([{ type: 'square', sq: m.from, color: 'y' }]); s.tries++; };
+  if ($('#tShow')) $('#tShow').onclick = () => { s.tries++; solveTrap(false); };
+  $('#tBack').onclick = () => { S.mode = 'open'; S.tab = 'traps'; S.orient = S.op.side; tutor.reset(); renderOpen(); };
+}
+function solveTrap(ok) {
+  const s = S.trap, m = C.parseSan(s.pos, s.t.solution);
+  s.done = true; s.cls = ok ? 'fb-ok' : '';
+  s.msg = (ok ? 'Správně, ' : 'Řešení: ') + s.t.solution + '. ' + s.t.text;
+  s.last = m; s.pos = C.apply(s.pos, m); s.text += ' ' + s.t.solution;
+  if (ok && !s.tries) { A.P.traps = A.P.traps || {}; A.P.traps[s.t.id] = true; A.save(); }
+  renderTrap();
+}
+
+/* ---------- drill ---------- */
+function startDrill(ids) {
+  ids = ids.filter(id => CH[id]); if (!ids.length) return;
+  S.drill = { queue: ids.slice(), ch: null, k: 0, mistakes: 0, waiting: false, msg: '', cls: '' };
+  nextDrill();
+}
+function leaveDrill(end, focus) {
+  S.drill = null;
+  if (S.op) { S.mode = 'open'; S.tab = 'tree'; S.node = end || S.op.startNode; S.focus = focus || null; S.orient = S.op.side; renderOpen(); } else renderList();
+}
+function nextDrill() {
+  const d = S.drill, id = d.queue.shift();
+  if (!id) { A.markDaily('rep'); A.save(); A.toast('Opakování hotovo.'); leaveDrill(); return; }
+  const c = CH[id]; S.op = c.op; S.mode = 'drill'; S.plan = null; S.off = []; S.evalMsg = '';
+  d.ch = c; d.k = 0; d.mistakes = 0; d.cls = ''; S.orient = c.op.side; tutor.reset();
+  d.msg = 'Zahraj větev „' + c.name + '“ zpaměti za ' + (c.op.side === 'w' ? 'bílé' : 'černé') + '. Tahy soupeře se zahrají samy.';
+  autoOpp();
+}
+function autoOpp() {
+  const d = S.drill; renderDrill();
+  if (d.k >= d.ch.path.length) return finishLine();
+  if (curPos().turn !== d.ch.op.side) { d.waiting = true; setTimeout(() => { if (S.drill !== d || S.mode !== 'drill') return; d.k++; d.waiting = false; autoOpp(); }, 450); }
+}
+function renderDrill() {
+  const d = S.drill; draw(); setTabs(false);
+  $('#oCrumb').textContent = 'Škola zahájení · opakování'; $('#oTitle').textContent = d.ch.op.name;
+  $('#oSub').textContent = d.ch.name + (d.queue.length ? ' · ve frontě ještě ' + d.queue.length : '');
+  $('#oPane').innerHTML = '<p class="note ' + d.cls + '" style="font-weight:400">' + esc(d.msg) + '</p><div class="row"><button class="btn" id="oHint">Nápověda</button><button class="btn" id="oStop">Ukončit</button></div>';
+  $('#oHint').onclick = () => { const t = d.ch.path[d.k]; if (!t) return; d.mistakes++; draw([{ type: 'arrow', from: t.move.from, to: t.move.to, color: 'b' }]); };
+  $('#oStop').onclick = () => leaveDrill();
+}
+function finishLine() {
+  const d = S.drill, c = d.ch, old = card(c.id) || { box: 0 };
+  const box = d.mistakes ? 1 : Math.min(6, (old.box || 0) + 1);
+  if (ACTIVE.includes(c.id)) { A.P.rep[c.id] = { box, due: addDays(INTERVALS[box]), last: A.todayKey() }; A.save(); }
+  d.cls = d.mistakes ? 'fb-no' : 'fb-ok';
+  d.msg = d.mistakes ? 'Větev dokončena s ' + d.mistakes + ' chybami. Zopakuješ ji zítra.' : 'Bez chyby. Další opakování za ' + INTERVALS[box] + ' dní.';
+  const end = c.path[c.path.length - 1]; if (end && end.comment) d.msg += ' ' + end.comment;
+  renderDrill();
+  $('#oPane .row').innerHTML = '<button class="btn pri" id="oNextL">' + (d.queue.length ? 'Další větev' : 'Hotovo') + '</button><button class="btn" id="oOpenT">Otevřít ve stromu</button>';
+  $('#oNextL').onclick = nextDrill;
+  $('#oOpenT').onclick = () => leaveDrill(end, c.id);
+}
+
+/* ---------- moves on the board ---------- */
+async function compareMoves(pos, user, rep) {
+  if (!window.Engine) return;
+  const tag = S.evalMsg = 'Porovnávám tahy Stockfishem…'; $('#oEval').textContent = tag;
+  await Engine.boot();
+  if (Engine.status.kind !== 'stockfish') { if (S.evalMsg === tag) { S.evalMsg = ''; $('#oEval').textContent = ''; } return; }
+  const sg = pos.turn === 'w' ? 1 : -1;
+  const eu = await Engine.evalWhite(C.apply(pos, user), 12), er = await Engine.evalWhite(C.apply(pos, rep), 12);
+  if (S.evalMsg !== tag) return;
+  const f = v => Math.abs(v) >= 50000 ? (v > 0 ? 'mat pro bílého' : 'mat pro černého') : (v > 0 ? '+' : '') + (v / 100).toFixed(1).replace('.', ',');
+  const diff = (er - eu) * sg;
+  S.evalMsg = 'Stockfish (z pohledu bílého): tvůj tah ' + C.san(pos, user) + ' ' + f(eu) + ', repertoár ' + C.san(pos, rep) + ' ' + f(er) + (diff <= 25 ? '. Tvůj tah je prakticky stejně dobrý.' : diff >= 100 ? '. Tvůj tah je zřetelně slabší.' : '. Repertoárový tah je o něco lepší.');
+  $('#oEval').textContent = S.evalMsg;
+}
+function onMove(m) {
+  if (S.mode === 'trap') {
+    const s = S.trap; if (s.done) return;
+    const sol = C.parseSan(s.pos, s.t.solution);
+    if (sol.from === m.from && sol.to === m.to) return solveTrap(true);
+    s.tries++; s.cls = 'fb-no'; s.msg = C.san(s.pos, m) + ' to není. ' + (s.tries >= 2 ? 'Zkus nápovědu nebo se zeptej lektora.' : 'Hledej šach, braní nebo útok.'); board.shake(); renderTrap(); return;
+  }
+  if (S.mode === 'open') {
+    if (S.tab !== 'tree' || S.plan) { S.tab = 'tree'; S.plan = null; S.node = S.node || S.op.startNode; }
+    const pos = curPos();
+    if (!S.off.length) {
+      const ch = S.node.children.find(x => x.move.from === m.from && x.move.to === m.to && (x.move.promo || '') === (m.promo || ''));
+      if (ch) { S.node = ch; S.evalMsg = ''; markLearned(); renderOpen(); return; }
+      if (pos.turn === S.op.side && S.node.children.length) {
+        const rep = S.node.children[0];
+        renderOpen(); board.shake(); draw([{ type: 'arrow', from: rep.move.from, to: rep.move.to, color: 'g' }]);
+        $('#oPane .note').innerHTML = '<b>V repertoáru se tu hraje ' + esc(label(rep.ply, rep.san)) + '.</b> ' + esc(rep.comment ? rep.comment + ' ' : '') + 'Můžeš se zeptat lektora, proč ne tvůj tah.';
+        compareMoves(pos, m, rep.move); return;
+      }
+    }
+    S.off.push({ move: m, san: C.san(pos, m), pos: C.apply(pos, m), ply: (S.off.length ? S.off[S.off.length - 1].ply : S.node.ply) + 1 });
+    S.evalMsg = ''; renderOpen(); return;
+  }
+  if (S.mode !== 'drill') return;
+  const d = S.drill; if (d.waiting) return;
+  const t = d.ch.path[d.k]; if (!t) return;
+  if (t.move.from === m.from && t.move.to === m.to) {
+    d.k++; d.cls = 'fb-ok'; d.msg = t.comment ? 'Správně. ' + t.comment : 'Správně.'; S.evalMsg = ''; autoOpp();
+  } else {
+    const pos = curPos();
+    d.mistakes++; d.cls = 'fb-no'; board.shake();
+    d.msg = 'Tady se v repertoáru hraje ' + label(t.ply, t.san) + '. ' + (t.comment || 'Zahraj ho na šachovnici.');
+    draw([{ type: 'arrow', from: t.move.from, to: t.move.to, color: 'g' }]);
+    const n = $('#oPane .note'); if (n) { n.className = 'note fb-no'; n.textContent = d.msg; }
+    compareMoves(pos, m, t.move);
+  }
+}
+
+const st = document.createElement('style');
+st.textContent = '.lrow{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line);flex-wrap:wrap}.lrow>div:first-child{flex:1 1 220px}' +
+  '.btn.sm{min-height:40px;padding:4px 12px;font-size:15px}.nx{margin-bottom:6px}' +
+  '.moves.tree{max-height:38vh}.moves .mv.mine{color:light-dark(#1f5c99,#7fb7ef)}.moves .mv.cur{color:light-dark(#000,#fff)}.fq{font-size:9px;letter-spacing:-1px;margin-left:1px;color:var(--muted)}.fq.f3{color:var(--green)}' +
+  '.chs{margin-top:12px}.chs summary{cursor:pointer;min-height:32px}' +
+  '.plan{border-top:1px solid var(--line);padding:10px 0}.plan.on{background:var(--panel2);margin:0 -16px;padding:10px 16px}' +
+  '.pin{background:var(--panel2);border-radius:4px;padding:8px 10px;margin:6px 0;font-size:15px}.lnk{border:0;background:none;color:var(--blue);padding:4px 0;min-height:32px}';
+document.head.appendChild(st);
+
+window.APPVIEWS.zahajeni = {
+  render: () => { if (S.mode === 'drill' && S.drill) renderDrill(); else if (S.mode === 'trap') renderTrap(); else if (S.mode === 'open') renderOpen(); else renderList(); },
+  dueCount: () => dueIds().length,
+  startDue: () => { location.hash = '#zahajeni'; setTimeout(() => { const d = dueIds(); if (d.length) startDrill(d); else { const nw = newIds(); if (nw.length) openOp(CH[nw[0]].op, { focus: nw[0] }); } }, 50); }
+};
+}

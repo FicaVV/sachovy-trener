@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Šachový trenér</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#2f2a24">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Trenér">
+<meta name="claude:search" content="Šachová tréninková aplikace se třemi školami: komentované partie starých mistrů, škola zahájení s repertoárem a opakováním zpaměti a škola koncovek s dohráváním pozic proti enginu. Obsahuje denní trénink se sérií dní, hádání tahů mistrů, hádanky, cvičení kandidátních tahů a vizualizace, profil s paprskovým grafem schopností z importovaných partií a textového i hlasového lektora. Podobné šachovým studiím a tréninku na Lichessu.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#edebe9,#161512);--panel:light-dark(#fff,#262421);--panel2:light-dark(#f7f6f5,#302e2c);--ink:light-dark(#333,#cfcdca);--muted:light-dark(#787878,#8a8885);--line:light-dark(#d9d9d9,#3d3a37);--green:#629924;--blue:light-dark(#1b78d0,#3692e7);--red:#cc3333;--sel:light-dark(#d6e8fb,#2b4257)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "Noto Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.1;margin:0 0 .4em;color:light-dark(#222,#e6e4e1)}
+button{font:inherit;color:inherit;cursor:pointer}
+a{color:var(--blue)}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-left,0px))}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
+header .wrap{display:flex;align-items:center;gap:8px 18px;flex-wrap:wrap;min-height:56px;padding-block:6px}
+.brand{font-weight:700;font-size:19px;text-decoration:none;color:var(--ink);display:flex;align-items:center;gap:8px;margin-right:auto}
+.brand svg{width:26px;height:26px}
+nav{display:flex;gap:2px;overflow-x:auto}
+nav a{padding:10px 12px;border-radius:4px;text-decoration:none;color:var(--muted);font-weight:600;white-space:nowrap;font-size:15px}
+nav a.on{color:var(--ink);background:var(--panel2)}
+</style>
+<header><div class="wrap">
+  <a class="brand" href="#dnes"><svg viewBox="0 0 45 45" aria-hidden="true"><path d="M22 10c10.5 1 16.5 8 16 29H15c0-9 10-6.5 8-21" fill="currentColor"/><path d="M24 18c.4 2.9-5.6 7.4-8 9-3 2-2.8 4.3-5 4-1-.9 1.4-3 0-3-1 0 .2 1.2-1 2-1 0-4 1-4-4 0-2 6-12 6-12s1.9-1.9 2-3.5c-.7-1-.5-2-.5-3 1-1 3 2.5 3 2.5h2s.8-2 2.5-3c1 0 1 3 1 3" fill="currentColor"/></svg>Partie starých mistrů</a>
+  <nav id="nav"><a href="#dnes" data-v="dnes">Dnes</a><a href="#domu" data-v="domu">Mistři</a><a href="#zahajeni" data-v="zahajeni">Zahájení</a><a href="#koncovky" data-v="koncovky">Koncovky</a><a href="#mysleni" data-v="mysleni">Myšlení</a><a href="#hadanky" data-v="hadanky">Hádanky</a><a href="#profil" data-v="profil">Profil</a><a href="#odznaky" data-v="odznaky">Odznaky</a></nav>
+</div></header>
+
+<style>
+main{padding-block:18px 48px}
+.view{display:none}.view.on{display:block}
+.card{background:var(--panel);border-radius:6px;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:8px 16px;border-radius:4px;border:1px solid var(--line);background:var(--panel2);font-weight:600;font-size:15px;text-decoration:none;color:var(--ink)}
+.btn.pri{background:var(--green);border-color:var(--green);color:#fff}
+.btn:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.btn[disabled]{opacity:.5;cursor:default}
+.muted{color:var(--muted)}
+.small{font-size:14px}
+/* board — lichess look */
+.board{position:relative;width:100%;aspect-ratio:1;container-type:inline-size;user-select:none;-webkit-user-select:none;touch-action:none;border-radius:2px;overflow:hidden}
+.board .sqs{position:absolute;inset:0;display:grid;grid-template:repeat(8,1fr)/repeat(8,1fr)}
+.sq{position:relative;background:#f0d9b5}
+.sq.d{background:#b58863}
+.sq.last::after{content:"";position:absolute;inset:0;background:rgba(155,199,0,.41)}
+.sq.sel::after{content:"";position:absolute;inset:0;background:rgba(20,85,30,.5)}
+.sq.dest::before{content:"";position:absolute;inset:0;background:radial-gradient(rgba(20,85,30,.5) 19%,transparent 20%);z-index:3}
+.sq.dest.occ::before{background:radial-gradient(transparent 0 79%,rgba(20,85,30,.3) 80%)}
+.sq.chk::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at center,#ff0000 0%,#e70000 25%,rgba(169,0,0,0) 89%,rgba(158,0,0,0) 100%)}
+.sq.hl-g::after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 0 4px rgba(21,120,27,.85)}
+.sq.hl-r::after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 0 4px rgba(136,32,32,.85)}
+.sq.hl-b::after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 0 4px rgba(0,48,136,.85)}
+.sq.hl-y::after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 0 4px rgba(230,143,0,.9)}
+.sq .cr,.sq .cf{position:absolute;font-size:clamp(9px,1.8vw,12px);font-weight:700;line-height:1;z-index:1;color:#b58863}
+.sq.d .cr,.sq.d .cf{color:#f0d9b5}
+.sq .cr{top:3px;right:3px}.sq .cf{bottom:3px;left:3px}
+.board .pcs{position:absolute;inset:0;pointer-events:none}
+.cg-wrap piece,.board piece{position:absolute;width:12.5%;height:12.5%;background-size:cover;z-index:4;transition:transform .15s ease}
+.board piece.fb{display:flex;align-items:center;justify-content:center;font-size:10.5cqw;line-height:1;background:none}
+.board piece.fb.white{color:#fff;-webkit-text-stroke:1.2px #000}
+.board piece.fb.black{color:#000}
+.board piece.drag{z-index:9;transition:none}
+.board svg.arr{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:6}
+.board.shake{animation:sh .3s}
+@keyframes sh{25%{translate:-6px}75%{translate:6px}}
+</style>
+
+<!-- HOME -->
+<style>
+.hero{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:24px;align-items:center;padding:20px}
+.hero h1{font-size:clamp(30px,4.4vw,46px)}
+.hero p{max-width:60ch}
+.stats{display:flex;gap:26px;flex-wrap:wrap;margin:16px 0}
+.stats b{display:block;font-size:30px;line-height:1;color:light-dark(#222,#eee)}
+.stats span{font-size:14px;color:var(--muted)}
+.hero .bd{max-width:440px;width:100%;justify-self:center}
+.hero figcaption{font-size:14px;color:var(--muted);margin-top:6px;text-align:center}
+@media(max-width:760px){.hero{grid-template-columns:1fr}.hero .bd{order:-1}}
+.blk{margin-top:28px}
+.blk h2{font-size:22px;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.blk h2 small{font-size:15px;color:var(--muted);font-weight:400}
+.blk>p{margin:0 0 12px;color:var(--muted);max-width:70ch}
+.games{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px}
+.gc{display:grid;grid-template-columns:84px minmax(0,1fr);gap:12px;padding:12px;text-decoration:none;color:var(--ink);align-items:center}
+.gc:hover{background:var(--panel2)}
+.gc .mini{width:84px}.mini .cr,.mini .cf{display:none}
+.gc h3{font-size:17px;margin:0 0 2px}
+.gc .meta{font-size:14px;color:var(--muted)}
+.gc .pr{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
+.tag{font-size:13px;padding:1px 8px;border-radius:10px;background:var(--panel2);color:var(--muted);border:1px solid var(--line)}
+.tag.ok{background:var(--green);border-color:var(--green);color:#fff}
+.gc.lock{opacity:.55}
+.unl{margin-top:22px;font-size:14px}
+</style>
+<main class="wrap">
+<section class="view" id="v-domu">
+  <div class="card hero">
+    <div>
+      <h1>Partie starých mistrů</h1>
+      <p>Třináct slavných partií od Anderssena po Fischera, jedna epocha po druhé. U každé partie se naučíš její zahájení, projdeš komentáře mistrů, budeš hádat jejich tahy a vyřešíš hádanky. Lektor je k dispozici kdykoli: ukáže hrozby, plány a způsob uvažování.</p>
+      <div class="stats" id="stats"></div>
+      <a class="btn pri" id="contBtn" href="#partie-0">Pokračovat</a>
+    </div>
+    <figure class="bd" style="margin:0"><div id="heroBoard"></div><figcaption id="heroCap"></figcaption></figure>
+  </div>
+  <div id="blocks"></div>
+  <p class="unl"><a href="#mistri">Časová osa a medailonky mistrů →</a></p>
+  <p class="unl muted"><label><input type="checkbox" id="unlockAll"> Odemknout všechny týdny (jinak se další partie odemkne po prostudování předchozí)</label></p>
+</section>
+
+<!-- GAME -->
+<style>
+.gv{display:grid;grid-template-columns:minmax(0,min(600px,calc(100vh - 170px))) minmax(0,1fr);gap:16px;align-items:start}
+.gv>div:first-child{position:sticky;top:68px}
+@media(max-width:700px){.gv{grid-template-columns:1fr}.gv>div:first-child{position:static}}
+@media(min-width:701px) and (max-width:900px){.gv{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.pl{display:flex;justify-content:space-between;align-items:center;padding:6px 2px;font-weight:600;gap:8px}
+.pl .res{font-weight:700;color:var(--muted)}
+.ctl{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-top:6px}
+.ctl button{min-height:44px;border:0;background:var(--panel);border-radius:4px;font-size:20px;color:var(--muted)}
+.ctl button:hover{color:var(--ink)}
+.side{display:flex;flex-direction:column;gap:12px}
+.ghead{padding:14px 16px}
+.ghead h2{font-size:24px}
+.tabs{display:flex;border-bottom:1px solid var(--line);overflow-x:auto}
+.tabs button{flex:1;min-height:46px;border:0;background:none;font-weight:600;color:var(--muted);border-bottom:3px solid transparent;white-space:nowrap;padding:0 12px}
+.tabs button.on{color:var(--ink);border-bottom-color:var(--green)}
+.pane{padding:14px 16px}
+.note{background:var(--panel2);border-left:3px solid var(--green);padding:10px 12px;border-radius:0 4px 4px 0;margin:0 0 12px;min-height:3em}
+.moves{max-height:46vh;overflow:auto;font-size:15px;line-height:1.9;border-top:1px solid var(--line);padding-top:8px}
+.moves .mv{cursor:pointer;padding:1px 4px;border-radius:3px;white-space:nowrap;font-weight:600}
+.moves .mv:hover{background:var(--panel2)}
+.moves .mv.cur{background:var(--sel);color:light-dark(#000,#fff)}
+.moves .num{color:var(--muted);margin-left:4px}
+.moves .cm{display:block;font-weight:400;color:light-dark(#555,#b3b0ac);margin:2px 0 6px;line-height:1.5;font-size:14px}
+.moves .var{display:block;margin:2px 0 6px 14px;font-size:14px;color:var(--muted)}
+.moves .var .mv{font-weight:400}
+.moves .usr{color:var(--blue)}
+.nag1,.nag3{color:#22ac38}.nag2,.nag4{color:#df5353}.nag5{color:#ea45d8}.nag6{color:#56b4e9}
+ul.ideas{padding-left:20px;margin:8px 0}
+ul.ideas li{margin-bottom:6px}
+.score{display:flex;gap:16px;align-items:center;margin-bottom:10px;flex-wrap:wrap}
+.score b{font-size:28px}
+.bar{height:8px;background:var(--panel2);border-radius:4px;overflow:hidden;flex:1;min-width:120px}
+.bar i{display:block;height:100%;background:var(--green);width:0}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.fb-ok{color:var(--green);font-weight:700}.fb-no{color:var(--red);font-weight:700}
+</style>
+<section class="view" id="v-game">
+  <div class="gv">
+    <div>
+      <div class="pl"><span id="pTop"></span><span class="res" id="rTop"></span></div>
+      <div id="gBoard"></div>
+      <div class="pl"><span id="pBot"></span><span class="res" id="rBot"></span></div>
+      <div class="ctl"><button id="bFirst" aria-label="Na začátek">⏮</button><button id="bPrev" aria-label="Předchozí tah">◀</button><button id="bNext" aria-label="Další tah">▶</button><button id="bLast" aria-label="Na konec">⏭</button><button id="bFlip" aria-label="Otočit šachovnici">⇅</button></div>
+    </div>
+    <div class="side">
+      <div class="card ghead"><div class="muted small" id="gWeek"></div><h2 id="gTitle"></h2><div class="muted small" id="gSub"></div></div>
+      <div class="card">
+        <div class="tabs" role="tablist"><button data-m="opening">Zahájení</button><button data-m="study">Studium</button><button data-m="guess">Hádej tah</button></div>
+        <div class="pane" id="pane"></div>
+      </div>
+      <div class="card" id="tutor"></div>
+    </div>
+  </div>
+</section>
+
+<!-- PUZZLES -->
+<style>
+.pz{display:grid;grid-template-columns:minmax(0,min(560px,calc(100vh - 170px))) minmax(0,1fr);gap:16px;align-items:start}
+.pz>div:first-child{position:sticky;top:68px}
+@media(max-width:900px){.pz>div:first-child{position:static}}
+@media(max-width:900px){.pz{grid-template-columns:1fr}}
+.plist{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.plist button{text-align:left;padding:10px;border:1px solid var(--line);background:var(--panel);border-radius:4px;min-height:60px}
+.plist button.on{border-color:var(--green);box-shadow:0 0 0 2px var(--green) inset}
+.plist button small{display:block;color:var(--muted);font-size:13px}
+.plist .ok{color:var(--green);font-weight:700}
+</style>
+<section class="view" id="v-hadanky">
+  <div class="pz">
+    <div><div class="pl"><span id="pzTurn"></span><span class="res" id="pzMeta"></span></div><div id="pzBoard"></div></div>
+    <div class="side">
+      <div class="card pane" id="pzPane"></div>
+      <div class="card pane"><h3>Všechny hádanky</h3><div class="plist" id="plist"></div></div>
+      <div class="card" id="tutor2"></div>
+    </div>
+  </div>
+</section>
+
+<!-- MASTERS & TIMELINE -->
+<style>
+.tl{position:relative;height:150px;margin:10px 8px 0}
+.tl .axis{position:absolute;left:0;right:0;top:70px;height:4px;background:var(--line);border-radius:2px}
+.tl a{position:absolute;top:58px;width:28px;height:28px;margin-left:-14px;border-radius:50%;background:var(--panel);border:3px solid var(--c);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:var(--ink);text-decoration:none}
+.tl a.ok{background:var(--c);color:#fff}
+.tl span{position:absolute;font-size:12px;color:var(--muted);white-space:nowrap;transform:translateX(-50%)}
+.tl .yr{top:96px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;margin-top:8px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.pcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:12px;margin-top:16px}
+.pcards .card{padding:14px 16px}
+.pcards h3{font-size:18px;margin-bottom:2px}
+</style>
+<section class="view" id="v-mistri">
+  <div class="card pane"><h2>Vývoj šachového myšlení 1851–1972</h2><p class="muted" style="margin:0">Každý bod je jedna partie kurzu. Barva určuje epochu. Vyplněný bod znamená prostudovanou partii.</p>
+    <div class="scroll"><div class="tl" id="tl" style="min-width:640px"></div></div><div class="legend" id="legend"></div></div>
+  <div class="pcards" id="pcards"></div>
+</section>
+
+<!-- BADGES -->
+<style>
+.bgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:12px;margin-top:14px}
+.bdg{padding:16px;display:grid;grid-template-columns:56px minmax(0,1fr);gap:12px;align-items:center}
+.bdg svg{width:56px;height:56px}
+.bdg.off{opacity:.45;filter:grayscale(1)}
+.bdg h3{font-size:17px;margin:0}
+.bdg p{margin:0;font-size:14px;color:var(--muted)}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--green);color:#fff;padding:12px 18px;border-radius:6px;font-weight:600;z-index:50;box-shadow:0 4px 14px rgba(0,0,0,.3);max-width:90vw}
+</style>
+<section class="view" id="v-odznaky">
+  <div class="card pane"><h2>Odznaky</h2><p class="muted" style="margin:0" id="bsum"></p></div>
+  <div class="bgrid" id="bgrid"></div>
+  <div class="card pane" style="margin-top:16px"><h3>Úložiště postupu</h3><p class="muted small" id="storeInfo" style="margin:0 0 10px"></p><button class="btn" id="resetBtn">Smazat postup</button><span id="resetAsk" hidden> <span class="small">Opravdu smazat?</span> <button class="btn" id="resetYes">Ano, smazat</button> <button class="btn" id="resetNo">Ne</button></span></div>
+</section>
+</main>
+
+<!-- TUTOR styles -->
+<style>
+.tut{padding:14px 16px}
+.tut h3{display:flex;align-items:center;gap:8px;font-size:18px;flex-wrap:wrap}
+.tut h3 small{font-weight:400;font-size:13px;color:var(--muted)}
+.tut .q{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.tut .q button{min-height:40px;padding:6px 12px;border:1px solid var(--line);background:var(--panel2);border-radius:20px;font-size:14px;font-weight:600}
+.tut .in{display:flex;gap:6px;margin-top:8px}
+.tut input[type=text]{flex:1;min-height:44px;font:inherit;font-size:16px;padding:8px 12px;border:1px solid var(--line);border-radius:4px;background:var(--panel2);color:var(--ink)}
+.tut select{min-height:40px;font:inherit;font-size:15px;padding:4px 8px;border:1px solid var(--line);border-radius:4px;background:var(--panel2);color:var(--ink)}
+.tut .ans{white-space:pre-wrap;background:var(--panel2);border-radius:4px;padding:10px 12px;margin-top:10px;max-height:44vh;overflow:auto;font-size:15px}
+.tut .ans:empty{display:none}
+.tut .you{color:var(--muted);font-size:14px;margin-top:10px}
+.tut .opts{display:flex;gap:12px;flex-wrap:wrap;align-items:center;font-size:14px;margin-top:6px}
+.icon{min-width:44px;min-height:44px;border:1px solid var(--line);border-radius:4px;background:var(--panel2)}
+.icon.live{background:var(--red);color:#fff;border-color:var(--red)}
+.tut .log{display:flex;flex-direction:column;gap:8px;margin-top:10px;max-height:48vh;overflow:auto}
+.tut .log:empty{display:none}
+.tut .msg{white-space:pre-wrap;border-radius:8px;padding:8px 12px;font-size:15px;max-width:92%}
+.tut .msg.you{align-self:flex-end;background:var(--sel);color:light-dark(#000,#fff)}
+.tut .msg.ai{align-self:flex-start;background:var(--panel2)}
+.tut .para{margin:0 0 8px;padding:2px 6px;border-radius:4px;border-left:3px solid transparent}.tut .para:last-child{margin-bottom:0}.tut .para.has{cursor:pointer}.tut .para.has:hover{background:var(--sel)}.tut .para.on{border-left-color:var(--green);background:light-dark(#eef6e4,#2c3a22)}
+.tut .vhint{margin:6px 0 0;color:var(--green);font-weight:600}
+.tut .conv.live{background:var(--red);border-color:var(--red);color:#fff}
+.tut .opts .btn{min-height:40px}
+</style>
+
+<script src="content.js?v=1797460260"></script>
+<script src="pgn-data.js?v=1797460260"></script>
+<script src="engine.js?v=1797460260"></script>
+<script src="sf.js?v=1797460260"></script>
+<script src="app.js?v=1797460260"></script>
+<script src="rep-legacy.js?v=1797460260"></script>
+<script src="repertoire.js?v=1797460260"></script>
+<script src="openings.js?v=1797460260"></script>
+<script src="endgames.js?v=1797460260"></script>
+<script src="profile.js?v=1797460260"></script>
+<script src="train.js?v=1797460260"></script>
+<script src="live.js?v=1797460260"></script>
+</body>
+</html>
