@@ -1032,7 +1032,14 @@ $('#resetYes').onclick = () => {
 
 /* ---------- shared API for modules ---------- */
 window.APPVIEWS = window.APPVIEWS || {};
-window.APP = { C, K, GAMES, Board, Tutor, P, save, toast, esc, fig, moveLabel, pathTo, markDaily, todayKey, streak, speakText, stopSpeech, earned, newBoardId: () => bid++, openGame: (i, mode) => { G.pending = mode || null; if (location.hash === '#partie-' + i) render(); else location.hash = '#partie-' + i; }, sleep };
+function miniBoard(pos, orient, last, size) {
+  orient = orient || 'w'; let h = '';
+  const xy = s => { const f = s % 8, r = s >> 3; return orient === 'w' ? [f, 7 - r] : [7 - f, r]; };
+  if (last) [last.from, last.to].forEach(s => { const [x, y] = xy(s); h += '<i style="left:' + x * 12.5 + '%;top:' + y * 12.5 + '%"></i>'; });
+  pos.b.forEach((k, s) => { if (!k) return; const [x, y] = xy(s); h += '<piece class="' + NAMES[k[1]] + ' ' + (k[0] === 'w' ? 'white' : 'black') + (pieceImg ? '' : ' fb') + '" style="left:' + x * 12.5 + '%;top:' + y * 12.5 + '%">' + (pieceImg ? '' : GLYPH[k[1]] + '︎') + '</piece>'; });
+  return '<div class="mb cg-wrap' + (orient === 'b' ? ' fl' : '') + '"' + (size ? ' style="width:' + size + 'px"' : '') + '>' + h + '</div>';
+}
+window.APP = { C, K, miniBoard, GAMES, Board, Tutor, P, save, toast, esc, fig, moveLabel, pathTo, markDaily, todayKey, streak, speakText, stopSpeech, earned, newBoardId: () => bid++, openGame: (i, mode) => { G.pending = mode || null; if (location.hash === '#partie-' + i) render(); else location.hash = '#partie-' + i; }, sleep };
 
 /* ---------- routing ---------- */
 function render() {
