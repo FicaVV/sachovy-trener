@@ -259,11 +259,18 @@ function optionsHtml(o, n) {
   return '<div class="nvh">Soupeř tu může hrát (' + kids.length + ')</div><div class="nvo">' + kids.map(ch => {
     const st = branchStat(ch), nm0 = branchName(ch), nm = nm0 && nm0 !== branchName(n) ? nm0 : '';
     return '<button class="nvk" data-go="' + idOf(ch) + '">' + A.miniBoard(ch.pos, o.side, ch.move) + '<div><b>' + esc(fig(label(ch.ply, ch.san))) + '</b>' + (nm ? ' <i>' + esc(nm) + '</i>' : '') +
-      '<span class="muted">' + (ch.freq ? FREQ[ch.freq] + ' · ' : '') + st.n + (st.n === 1 ? ' větev' : st.n < 5 ? ' větve' : ' větví') + (st.n ? ' · zvládnuto ' + st.known + '/' + st.n : '') + (st.due ? ' · <em>na řadě ' + st.due + '</em>' : '') + '</span>' + (ch.comment ? '<span class="nvc2">' + esc(ch.comment.slice(0, 90)) + (ch.comment.length > 90 ? '…' : '') + '</span>' : '') + '</div></button>';
+      '<span class="muted">' + (ch.freq ? FREQ[ch.freq] + ' · ' : '') + st.n + (st.n === 1 ? ' větev' : st.n < 5 ? ' větve' : ' větví') + (st.n ? ' · zvládnuto ' + st.known + '/' + st.n : '') + (st.due ? ' · <em>na řadě ' + st.due + '</em>' : '') + '</span>' + (ideaOf(o, ch) ? '<span class="nvi">' + (ideaOf(o, ch).sharp ? '⚡ ' : '💡 ') + esc(ideaOf(o, ch).t) + ': ' + esc(ideaOf(o, ch).p) + '</span>' : '') + (ch.comment ? '<span class="nvc2">' + esc(ch.comment.slice(0, 90)) + (ch.comment.length > 90 ? '…' : '') + '</span>' : '') + '</div></button>';
   }).join('') + '</div>';
 }
 /* ---------- visual map: the tree squeezed into segments (runs without a choice), drawn left to right ---------- */
+function ideaOf(o, first) {
+  const MI = window.MAP_IDEAS || {}, k = pathOf(first).map(x => x.san).join(' ');
+  return MI[o.id + ':' + k] || MI[k] || null;
+}
+const firstSentence = t => { const m = (t || '').match(/^.*?[.!?](\s|$)/); return (m ? m[0] : t || '').trim(); };
+function mapModeHtml() { const m = A.P.mapMode || 'moves'; return '<span class="mtg" role="group"><button data-mm="moves" class="' + (m === 'moves' ? 'on' : '') + '">Tahy</button><button data-mm="ideas" class="' + (m === 'ideas' ? 'on' : '') + '">Myšlenky</button></span>'; }
 function mapCore(o, n, full) {
+  const ideas = A.P.mapMode === 'ideas';
   const onPath = new Set(n ? pathOf(n) : []); onPath.add(o.root);
   const build = (first, depth) => {
     const nodes = [first]; let x = first;
@@ -275,7 +282,7 @@ function mapCore(o, n, full) {
     return seg;
   };
   const tops = o.root.children.map(c => build(c, 0));
-  const narrow = innerWidth < 600, BW = full ? (narrow ? 150 : 200) : narrow ? 128 : 150, BH = full ? 86 : 58, GX = narrow ? 22 : full ? 40 : 30, GY = full ? 12 : 8;
+  const narrow = innerWidth < 600, BW = full ? (narrow ? 150 : 200) : narrow ? (ideas ? 150 : 128) : (ideas ? 185 : 150), BH = full ? (ideas ? 92 : 86) : (ideas ? 74 : 58), GX = narrow ? 22 : full ? 40 : 30, GY = full ? 12 : 8;
   let row = 0, maxD = 0; const all = [];
   const lay = sg => {
     all.push(sg); maxD = Math.max(maxD, sg.depth);
@@ -296,8 +303,15 @@ function mapCore(o, n, full) {
     if (sg.cur) cls.push('cur'); else if (sg.hit) cls.push('path');
     if (st.n && st.known === st.n) cls.push('ok'); else if (st.due) cls.push('due');
     const mv = sg.nodes.map((x, i) => '<span data-go="' + idOf(x) + '"' + (x === n ? ' class="me"' : '') + (((x.ply % 2 === 1) === (o.side === 'w')) ? ' data-my="1"' : '') + '>' + esc(fig(i === 0 || x.ply % 2 ? label(x.ply, x.san) : x.san)) + '</span>').join(' ');
-    boxes += '<div role="button" class="' + cls.join(' ') + '" data-go="' + idOf(sg.first) + '" style="left:' + X(sg) + 'px;top:' + Y(sg) + 'px;width:' + BW + 'px;height:' + BH + 'px">' +
-      (nm ? '<u>' + esc(nm) + '</u>' : '') + '<s>' + mv + '</s>' +
+    const idea = ideaOf(o, sg.first); if (idea && idea.sharp) cls.push('sharp');
+    let body;
+    if (ideas) {
+      const cm = sg.nodes.map(x => x.comment).find(Boolean);
+      const t = idea ? idea.t : cm ? firstSentence(cm) : '', pl = idea ? idea.p : '';
+      body = t ? '<b class="it">' + (idea && idea.sharp ? '⚡ ' : '') + esc(t) + '</b>' + (pl ? '<small>' + esc(pl) + '</small>' : '') + '<i class="im">' + esc(fig(label(sg.first.ply, sg.first.san))) + (sg.nodes.length > 1 ? ' …' : '') + '</i>' : '<s>' + mv + '</s>';
+    } else body = '<s>' + mv + '</s>';
+    boxes += '<div role="button" class="' + cls.join(' ') + (ideas ? ' ideas' : '') + '" data-go="' + idOf(sg.first) + '" style="left:' + X(sg) + 'px;top:' + Y(sg) + 'px;width:' + BW + 'px;height:' + BH + 'px">' +
+      (nm ? '<u>' + esc(nm) + '</u>' : '') + body +
       (sg.hidden ? '<em>+' + sg.hidden + '</em>' : '') + (st.n ? '<q style="width:' + Math.round(100 * st.known / st.n) + '%"></q>' : '') + '</div>';
   });
   return { count: all.length, html: '<div class="mpi' + (full ? ' big' : '') + '" style="width:' + W + 'px;height:' + H + 'px"><svg width="' + W + '" height="' + H + '">' + lines + '</svg>' + boxes + '</div>' };
@@ -305,7 +319,7 @@ function mapCore(o, n, full) {
 function mapHtml(o, n) {
   const m = mapCore(o, n, false);
   if (m.count < 2) return '';
-  return '<details class="mp"' + (A.P.mapOff ? '' : ' open') + ' id="oMap"><summary><b>Mapa variant</b> <span class="small muted">· modře kde jsi · zeleně zvládnuté · oranžově na řadě · <a href="#stromy" data-mapop="' + o.id + '">velká mapa</a></span></summary>' +
+  return '<details class="mp"' + (A.P.mapOff ? '' : ' open') + ' id="oMap"><summary><b>Mapa variant</b> <span class="small muted">· modře kde jsi · zeleně zvládnuté · ⚡ tady rozhodují přesné tahy · <a href="#stromy" data-mapop="' + o.id + '">velká mapa</a></span></summary><div class="row" style="margin:0 0 6px">' + mapModeHtml() + '</div>' +
     '<div class="mpw" id="oMapW">' + m.html + '</div></details>';
 }
 
@@ -336,11 +350,12 @@ function renderMaps(focusId) {
   const sel = focusId || A.P.mapsSel || 'all';
   const ops = OPS.filter(o => sel === 'all' || (sel === 'b' ? o.side === 'b' : sel === 'w' ? o.side === 'w' : o.id === sel));
   const chip = (v, t) => '<button class="btn' + (sel === v ? ' pri' : '') + '" data-msel="' + v + '">' + esc(t) + '</button>';
-  MAPV.innerHTML = '<div class="card" style="margin-bottom:14px;padding:14px 16px"><h2 style="margin:0 0 4px">Mapy repertoáru</h2><p class="small muted" style="margin:0 0 10px">Všechny stromy, které se učíš, pohromadě. Najeď myší na tah a uvidíš pozici, kliknutím ji otevřeš ve stromu. Zeleně jsou zvládnuté úseky, oranžová tečka je na řadě k opakování, tučně tvoje tahy.</p>' +
-    '<div class="mchips">' + chip('all', 'Vše') + chip('b', 'Za černé') + chip('w', 'Za bílé') + OPS.map(o => chip(o.id, o.name)).join('') + '</div></div>' +
+  MAPV.innerHTML = '<div class="card" style="margin-bottom:14px;padding:14px 16px"><h2 style="margin:0 0 4px">Mapy repertoáru</h2><p class="small muted" style="margin:0 0 10px">Všechny stromy, které se učíš, pohromadě. Najeď myší na tah a uvidíš pozici, kliknutím ji otevřeš ve stromu. Zeleně jsou zvládnuté úseky, oranžová tečka je na řadě k opakování, tučně tvoje tahy. ⚡ označuje místa, kde rozhodují přesné tahy. Ve zobrazení Myšlenky vidíš u každého úseku, o co v něm jde.</p>' +
+    '<div class="row" style="margin-bottom:8px;align-items:center;gap:8px"><span class="small muted">Zobrazit:</span>' + mapModeHtml() + '</div><div class="mchips">' + chip('all', 'Vše') + chip('b', 'Za černé') + chip('w', 'Za bílé') + OPS.map(o => chip(o.id, o.name)).join('') + '</div></div>' +
     ops.map(o => { const st = opStats(o), m = mapCore(o, null, true);
       return '<div class="card mpsec" style="padding:14px 16px"><div class="row" style="justify-content:space-between;align-items:baseline;flex-wrap:wrap"><h3 style="margin:0">' + esc(o.name) + ' <span class="small muted" style="font-weight:400">' + (o.side === 'w' ? 'za bílé' : 'za černé') + ' · ' + st.n + ' větví · zvládnuto ' + st.known + (st.due ? ' · <span style="color:var(--red)">na řadě ' + st.due + '</span>' : '') + '</span></h3><button class="btn" data-mopen="' + o.id + '">Otevřít ve stromu</button></div>' +
         '<div class="mpw big">' + m.html + '</div></div>'; }).join('');
+  MAPV.querySelectorAll('[data-mm]').forEach(b => b.onclick = () => { A.P.mapMode = b.dataset.mm; A.save(); renderMaps(); });
   MAPV.querySelectorAll('[data-msel]').forEach(b => b.onclick = () => { A.P.mapsSel = b.dataset.msel; A.save(); renderMaps(); });
   MAPV.querySelectorAll('[data-mopen]').forEach(b => b.onclick = () => goNode(OPS_BY_ID[b.dataset.mopen], null));
   MAPV.querySelectorAll('[data-go]').forEach(e => e.onclick = ev => { ev.stopPropagation(); const nd = RID.get(+e.dataset.go); if (nd) goNode(nd.op, nd); });
@@ -389,6 +404,7 @@ function renderOpen() {
   $('#oPane').querySelectorAll('[data-id]').forEach(e => e.onclick = () => { S.node = RID.get(+e.dataset.id); S.off = []; S.evalMsg = ''; markLearned(); renderOpen(); });
   $('#oPane').querySelectorAll('[data-go]').forEach(e => e.onclick = ev => { ev.preventDefault(); ev.stopPropagation(); S.node = RID.get(+e.dataset.go); S.off = []; S.evalMsg = ''; markLearned(); renderOpen(); });
   $('#oPane').querySelectorAll('[data-mapop]').forEach(e => e.onclick = ev => { ev.stopPropagation(); A.P.mapsSel = e.dataset.mapop; A.save(); });
+  $('#oPane').querySelectorAll('[data-mm]').forEach(b => b.onclick = () => { A.P.mapMode = b.dataset.mm; A.save(); renderOpen(); });
   const om = $('#oMap'); if (om) om.ontoggle = () => { A.P.mapOff = !om.open; A.save(); };
   const mw = $('#oMapW'), mc = mw && mw.querySelector('.mpb.cur');
   if (mc) { let sl = Math.min(mc.offsetLeft - 170, mc.offsetLeft + mc.offsetWidth + 190 - mw.clientWidth); sl = Math.min(mc.offsetLeft - 10, Math.max(sl, mc.offsetLeft + mc.offsetWidth + 10 - mw.clientWidth)); mw.scrollLeft = Math.max(0, sl); mw.scrollTop = Math.max(0, mc.offsetTop - mw.clientHeight / 2 + mc.offsetHeight / 2); }
@@ -801,6 +817,7 @@ st.textContent = '.lrow{display:flex;justify-content:space-between;gap:10px;alig
 document.head.appendChild(st);
 
 window.APPVIEWS.zahajeni = {
+  _ops: () => OPS,
   render: () => { if (S.mode === 'drill' && S.drill) renderDrill(); else if (S.mode === 'trap') renderTrap(); else if (S.mode === 'open') renderOpen(); else renderList(); },
   dueCount: () => dueIds().length,
   /* the voice coach shows a side line: from the current position, follow the tree as far as it goes, the rest becomes a variation the student can step through */
