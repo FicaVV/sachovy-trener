@@ -177,6 +177,7 @@ function step(d) {
   if (S.mode === 'open' && S.tab === 'ideas' && S.story) { const n = STEPS().length; storyGo(d === -2 ? 0 : d === 2 ? n - 1 : Math.max(0, Math.min(n - 1, S.story.i + d))); return; }
   if (S.mode !== 'open' || S.tab !== 'tree') return;
   S.plan = null; S.evalMsg = '';
+  if (S.var && S.var.node === S.node && d > 0 && S.off.length < S.var.all.length) { S.off = d === 2 ? S.var.all.slice() : S.var.all.slice(0, S.off.length + 1); renderOpen(); return; }
   if (S.off.length) { if (d < 0) S.off = d === -2 ? [] : S.off.slice(0, -1); renderOpen(); return; }
   if (d === -2) S.node = S.op.root;
   else if (d === -1) { if (S.node.parent) S.node = S.node.parent; }
@@ -191,7 +192,12 @@ function markLearned() {
     if (c && c.path[c.path.length - 1] === S.node && !learned(id) && ACTIVE.includes(id)) { A.P.rep[id] = { box: 0, due: A.todayKey() }; A.save(); A.toast('Větev „' + c.name + '“ je zařazená do opakování.'); }
   }
 }
-$('#oFirst').onclick = () => step(-2); $('#oPrev').onclick = () => step(-1); $('#oNext').onclick = () => step(1); $('#oLast').onclick = () => step(2);
+const stopVar = () => { S.varTok = (S.varTok || 0) + 1; };
+$('#oFirst').onclick = () => { stopVar(); step(-2); }; $('#oPrev').onclick = () => { stopVar(); step(-1); }; $('#oNext').onclick = () => { stopVar(); step(1); }; $('#oLast').onclick = () => { stopVar(); step(2); };
+document.addEventListener('keydown', e => {
+  const v = document.getElementById('v-zahajeni'); if (!v || !v.offsetParent || /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
+  const d = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -2, ArrowDown: 2 }[e.key]; if (!d) return; e.preventDefault(); S.varTok = (S.varTok || 0) + 1; step(d);
+});
 $('#oFlip').onclick = () => { S.orient = S.orient === 'w' ? 'b' : 'w'; draw(); };
 
 let IDS = new Map(), RID = new Map(), idc = 0;
@@ -229,7 +235,9 @@ function renderOpen() {
   const n = S.node, mineNext = n.pos.turn === o.side;
   const notes = A.P.notes[posKey(curPos())] || [];
   let head;
-  if (S.off.length) head = '<p class="note fb-no" style="font-weight:400"><b>Mimo repertoár:</b> ' + esc(S.off.map(x => label(x.ply, x.san)).join(' ')) + '. Zeptej se lektora, jak tu hrát, nebo se vrať šipkou ◀.</p>';
+  const isVar = S.var && S.var.node === S.node && (S.off.length ? S.off.every((x, i) => S.var.all[i] === x) : false);
+  if (isVar) head = '<p class="note" style="font-weight:400;border-left-color:var(--blue)"><b>Varianta od trenéra:</b> ' + S.var.all.map((x, i) => i < S.off.length ? '<b>' + esc(label(x.ply, x.san)) + '</b>' : '<span class="muted">' + esc(label(x.ply, x.san)) + '</span>').join(' ') + '<br><span class="small muted">Procházej šipkami ◀ ▶. Do repertoáru se vrátíš šipkou ◀ až na začátek varianty.</span></p>';
+  else if (S.off.length) head = '<p class="note fb-no" style="font-weight:400"><b>Mimo repertoár:</b> ' + esc(S.off.map(x => label(x.ply, x.san)).join(' ')) + '. Zeptej se lektora, jak tu hrát, nebo se vrať šipkou ◀.</p>';
   else head = '<p class="note"><b>' + esc(n.ply ? label(n.ply, n.san) : 'Výchozí pozice') + '</b>' + (n.comment ? '<br>' + esc(n.comment) : (n === o.startNode || !n.ply ? '<br>' + esc(o.intro || '') : '')) + '</p>';
   let next = '';
   if (!S.off.length) {
@@ -652,6 +660,34 @@ document.head.appendChild(st);
 window.APPVIEWS.zahajeni = {
   render: () => { if (S.mode === 'drill' && S.drill) renderDrill(); else if (S.mode === 'trap') renderTrap(); else if (S.mode === 'open') renderOpen(); else renderList(); },
   dueCount: () => dueIds().length,
+  /* the voice coach shows a side line: from the current position, follow the tree as far as it goes, the rest becomes a variation the student can step through */
+  showVariation: (sans, onStep) => {
+    if (S.mode !== 'open' || !S.op) return { ok: false, error: 'varianta jde ukázat jen v zahájení' };
+    let base;
+    if (S.tab === 'ideas' && S.story && STEPS()[S.story.i] && !STEPS()[S.story.i].fen) base = (STEPS()[S.story.i].moves || '').split(/\s+/).filter(Boolean).concat(S.plan && S.plan.before ? [C.san(S.plan.before, S.plan.last)] : []);
+    else if (S.tab === 'tree' && S.node) base = pathOf(S.node).filter(n => n.ply).map(n => n.san).concat(S.off.map(x => x.san));
+    else return { ok: false, error: 'tady variantu do stromu přidat nejde' };
+    const all = base.concat(sans || []);
+    let node = S.op.root, p = C.start(), i = 0; const played = [];
+    for (; i < all.length; i++) { const m = C.parseSan(p, all[i]); if (!m) return { ok: false, illegal: all[i], legalHere: C.legal(p).map(x => C.san(p, x)).slice(0, 40) }; const ch = node.children.find(x => x.move.from === m.from && x.move.to === m.to && (x.move.promo || '') === (m.promo || '')); if (!ch) break; node = ch; p = ch.pos; if (i >= base.length) played.push(ch.san); }
+    const off = []; let ply = node.ply;
+    for (; i < all.length; i++) { const m = C.parseSan(p, all[i]); if (!m) return { ok: false, illegal: all[i], legalHere: C.legal(p).map(x => C.san(p, x)).slice(0, 40) }; const san = C.san(p, m); p = C.apply(p, m); ply++; off.push({ move: m, san, pos: p, ply }); if (off.length > 0 && i >= base.length) played.push(san); }
+    const baseOff = Math.max(0, base.length - (all.length - off.length));
+    MG.game = null; if (READ.on) readStop(); S.tab = 'tree'; S.plan = null; S.story = null; S.evalMsg = ''; S.focus = null;
+    S.node = node; S.var = off.length ? { node, all: off } : null; S.off = off.slice(0, baseOff);
+    /* if the whole line is inside the tree, show the start of the line and step through tree nodes */
+    const treeSteps = []; if (!off.length) { let n = node; for (let k = 0; k < (sans || []).length && n.parent; k++) { treeSteps.unshift(n); n = n.parent; } S.node = treeSteps.length ? treeSteps[0].parent : node; }
+    renderOpen();
+    const token = S.varTok = (S.varTok || 0) + 1;
+    (async () => {
+      for (let k = 0; k < Math.max(treeSteps.length, off.length - baseOff); k++) {
+        await A.sleep(900); if (S.varTok !== token || S.mode !== 'open' || S.tab !== 'tree') return;
+        if (treeSteps.length) S.node = treeSteps[k]; else S.off = off.slice(0, baseOff + k + 1);
+        renderOpen();
+      }
+    })();
+    return { ok: true, zahrano: played, poznamka: 'Varianta se přehrává tah po tahu (asi 1 tah za sekundu) a zůstane ve stromu tahů. Žák ji může procházet šipkami.' };
+  },
   openLesson: (key, onDone) => { const L = (window.LESSONS || {})[key]; if (!L || !OPS_BY_ID[L.op]) return false;
     const steps = L.steps.map(x => x.ref ? Object.assign({ _ref: x.ref }, IDEAS[x.ref[0]][x.ref[1]]) : x).filter(x => x && (x.moves !== undefined || x.fen));
     location.hash = '#zahajeni'; setTimeout(() => { S.review = null; S.story = null; openOp(OPS_BY_ID[L.op], { lesson: { key, title: L.title, steps, onDone } }); }, 50); return true; },
