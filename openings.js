@@ -316,11 +316,49 @@ function mapCore(o, n, full) {
   });
   return { count: all.length, html: '<div class="mpi' + (full ? ' big' : '') + '" style="width:' + W + 'px;height:' + H + 'px"><svg width="' + W + '" height="' + H + '">' + lines + '</svg>' + boxes + '</div>' };
 }
+/* ---------- ideas as a vertical outline: each segment is a card (position, idea, plan), the opponent's choices nested below ---------- */
+const OL_OPEN = new Set();
+function outlineHtml(o, n, full) {
+  const onPath = new Set(n ? pathOf(n) : []);
+  const build = (first, depth) => {
+    const nodes = [first]; let x = first;
+    while (x.children.length === 1) { x = x.children[0]; nodes.push(x); }
+    const seg = { nodes, first, last: x, depth };
+    seg.cur = !!n && nodes.includes(n); seg.hit = seg.cur || (!!n && nodes.some(y => onPath.has(y)));
+    seg.kids = x.children.slice().sort((a, b) => (b.chapters.length - a.chapters.length) || ((b.freq || 0) - (a.freq || 0))).map(c => build(c, depth + 1));
+    return seg;
+  };
+  const card = sg => {
+    const idea = ideaOf(o, sg.first), st = branchStat(sg.first), nm0 = branchName(sg.first), nm = nm0 && nm0 !== branchName(sg.first.parent) ? nm0 : '';
+    const cm = sg.nodes.map(x => x.comment).find(Boolean);
+    const t = idea ? idea.t : cm ? firstSentence(cm) : '';
+    const mv = sg.nodes.map((x, i) => '<span data-go="' + idOf(x) + '"' + (x === n ? ' class="me"' : '') + (((x.ply % 2 === 1) === (o.side === 'w')) ? ' data-my="1"' : '') + '>' + esc(fig(i === 0 || x.ply % 2 ? label(x.ply, x.san) : x.san)) + '</span>').join(' ');
+    const id = idOf(sg.first), kn = sg.kids.length;
+    const open = kn && (full ? (OL_OPEN.has(id) || (sg.depth < 1 && !OL_OPEN.has(-id))) : (sg.hit && !OL_OPEN.has(-id)) || OL_OPEN.has(id));
+    const cls = 'olc' + (sg.cur ? ' cur' : sg.hit ? ' path' : '') + (idea && idea.sharp ? ' sharp' : '') + (st.n && st.known === st.n ? ' ok' : st.due ? ' due' : '');
+    let h = '<div class="oln"><div class="' + cls + '" data-go="' + idOf(sg.last) + '">' + A.miniBoard(sg.last.pos, o.side, sg.last.move) +
+      '<div class="olb"><div class="olm">' + (nm ? '<u>' + esc(nm) + '</u> ' : '') + mv + '</div>' +
+      (t ? '<div class="olt">' + (idea && idea.sharp ? '<span class="olx">⚡ přesné tahy</span> ' : '') + esc(t) + '</div>' : '') + (idea && idea.p ? '<div class="olp">' + esc(idea.p) + '</div>' : '') +
+      '<div class="olf">' + (st.n ? st.n + (st.n === 1 ? ' větev' : st.n < 5 ? ' větve' : ' větví') + ' · zvládnuto ' + st.known + '/' + st.n : '') + (st.due ? ' · <em>na řadě ' + st.due + '</em>' : '') + '</div></div></div>';
+    if (kn) {
+      const who = sg.last.pos.turn === o.side ? 'Tvoje možnosti' : (o.side === 'b' ? 'Bílý' : 'Černý') + ' tu může hrát';
+      h += '<button class="olk" data-olt="' + id + '">' + (open ? '▾ ' : '▸ ') + who + ' (' + kn + ')' + (open ? '' : ': ' + sg.kids.map(k => esc(fig(label(k.first.ply, k.first.san)))).join(', ')) + '</button>';
+      if (open) h += '<div class="olkids">' + sg.kids.map(card).join('') + '</div>';
+    }
+    return h + '</div>';
+  };
+  return '<div class="ol' + (full ? ' big' : '') + '">' + o.root.children.map(c => card(build(c, 0))).join('') + '</div>';
+}
+function bindOutline(root, rerender) {
+  root.querySelectorAll('[data-olt]').forEach(b => b.onclick = ev => { ev.stopPropagation(); const id = +b.dataset.olt, isOpen = b.textContent.startsWith('▾');
+    OL_OPEN.delete(id); OL_OPEN.delete(-id); OL_OPEN.add(isOpen ? -id : id); rerender(); });
+}
 function mapHtml(o, n) {
   const m = mapCore(o, n, false);
   if (m.count < 2) return '';
+  const ideas = A.P.mapMode === 'ideas';
   return '<details class="mp"' + (A.P.mapOff ? '' : ' open') + ' id="oMap"><summary><b>Mapa variant</b> <span class="small muted">· modře kde jsi · zeleně zvládnuté · ⚡ tady rozhodují přesné tahy · <a href="#stromy" data-mapop="' + o.id + '">velká mapa</a></span></summary><div class="row" style="margin:0 0 6px">' + mapModeHtml() + '</div>' +
-    '<div class="mpw" id="oMapW">' + m.html + '</div></details>';
+    (ideas ? '<div class="olw" id="oOl">' + outlineHtml(o, n, false) + '</div>' : '<div class="mpw" id="oMapW">' + m.html + '</div>') + '</details>';
 }
 
 /* ---------- hover preview: a small board for any move in the opening views ---------- */
@@ -331,7 +369,7 @@ function mapHtml(o, n) {
   document.addEventListener('pointerover', ev => {
     if (ev.pointerType && ev.pointerType !== 'mouse') return;
     const el = ev.target.closest && ev.target.closest('#v-zahajeni [data-go], #v-zahajeni [data-id], #v-stromy [data-go]');
-    if (!el || el.classList.contains('nvk')) { if (curEl && !(el && el === curEl)) { tip.hidden = true; curEl = null; } return; }
+    if (!el || el.classList.contains('nvk') || el.classList.contains('olc')) { if (curEl && !(el && el === curEl)) { tip.hidden = true; curEl = null; } return; }
     if (el === curEl) return;
     const node = RID.get(+(el.dataset.go || el.dataset.id)); if (!node || !node.pos) { tip.hidden = true; curEl = null; return; }
     curEl = el; const side = (node.op && node.op.side) || 'w';
@@ -354,7 +392,8 @@ function renderMaps(focusId) {
     '<div class="row" style="margin-bottom:8px;align-items:center;gap:8px"><span class="small muted">Zobrazit:</span>' + mapModeHtml() + '</div><div class="mchips">' + chip('all', 'Vše') + chip('b', 'Za černé') + chip('w', 'Za bílé') + OPS.map(o => chip(o.id, o.name)).join('') + '</div></div>' +
     ops.map(o => { const st = opStats(o), m = mapCore(o, null, true);
       return '<div class="card mpsec" style="padding:14px 16px"><div class="row" style="justify-content:space-between;align-items:baseline;flex-wrap:wrap"><h3 style="margin:0">' + esc(o.name) + ' <span class="small muted" style="font-weight:400">' + (o.side === 'w' ? 'za bílé' : 'za černé') + ' · ' + st.n + ' větví · zvládnuto ' + st.known + (st.due ? ' · <span style="color:var(--red)">na řadě ' + st.due + '</span>' : '') + '</span></h3><button class="btn" data-mopen="' + o.id + '">Otevřít ve stromu</button></div>' +
-        '<div class="mpw big">' + m.html + '</div></div>'; }).join('');
+        (A.P.mapMode === 'ideas' ? outlineHtml(o, null, true) : '<div class="mpw big">' + m.html + '</div>') + '</div>'; }).join('');
+  bindOutline(MAPV, () => { const y = scrollY; renderMaps(); scrollTo(0, y); });
   MAPV.querySelectorAll('[data-mm]').forEach(b => b.onclick = () => { A.P.mapMode = b.dataset.mm; A.save(); renderMaps(); });
   MAPV.querySelectorAll('[data-msel]').forEach(b => b.onclick = () => { A.P.mapsSel = b.dataset.msel; A.save(); renderMaps(); });
   MAPV.querySelectorAll('[data-mopen]').forEach(b => b.onclick = () => goNode(OPS_BY_ID[b.dataset.mopen], null));
@@ -404,6 +443,7 @@ function renderOpen() {
   $('#oPane').querySelectorAll('[data-id]').forEach(e => e.onclick = () => { S.node = RID.get(+e.dataset.id); S.off = []; S.evalMsg = ''; markLearned(); renderOpen(); });
   $('#oPane').querySelectorAll('[data-go]').forEach(e => e.onclick = ev => { ev.preventDefault(); ev.stopPropagation(); S.node = RID.get(+e.dataset.go); S.off = []; S.evalMsg = ''; markLearned(); renderOpen(); });
   $('#oPane').querySelectorAll('[data-mapop]').forEach(e => e.onclick = ev => { ev.stopPropagation(); A.P.mapsSel = e.dataset.mapop; A.save(); });
+  if ($('#oOl')) { bindOutline($('#oOl'), renderOpen); const oc = $('#oOl .olc.cur'); if (oc) { const w = $('#oOl'); w.scrollTop = oc.offsetTop - w.offsetTop - 40; } }
   $('#oPane').querySelectorAll('[data-mm]').forEach(b => b.onclick = () => { A.P.mapMode = b.dataset.mm; A.save(); renderOpen(); });
   const om = $('#oMap'); if (om) om.ontoggle = () => { A.P.mapOff = !om.open; A.save(); };
   const mw = $('#oMapW'), mc = mw && mw.querySelector('.mpb.cur');

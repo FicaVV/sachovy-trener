@@ -45,6 +45,15 @@ nav a{flex:none}
 .pvw{position:fixed;z-index:1000;pointer-events:none;background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.25);padding:7px;text-align:center;font-weight:700;font-size:14px}.pvw .mb{width:200px}.pvw .mb piece.fb{font-size:20px}.pvw div:last-child{margin-top:4px}
 .gpl li .btn{margin-left:4px;vertical-align:baseline;padding:2px 8px;min-height:0;font-size:12.5px}.gpl li.on{background:var(--sel);border-radius:4px}.mtg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}.mtg button{border:0;background:var(--panel);color:var(--ink);font:inherit;font-size:13px;font-weight:600;padding:5px 12px;cursor:pointer}.mtg button.on{background:var(--blue);color:#fff}
 .mpb.ideas{justify-content:flex-start}.mpb .it{font-size:13px;line-height:1.2;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.mpb small{font-size:11.5px;color:var(--muted);line-height:1.2;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:1px}.mpb .im{position:absolute;right:6px;bottom:4px;font-style:normal;font-size:10.5px;color:var(--muted)}.mpb.sharp{border-left:4px solid #d9822b}.mpi:not(.big) .mpb small{-webkit-line-clamp:1}.mpi:not(.big) .mpb .im{display:none}.mpi.big .mpb .it{font-size:15px}.mpi.big .mpb small{font-size:13px}.nvk .nvi{color:var(--ink);font-weight:600}
+.ol{display:flex;flex-direction:column;gap:8px;margin-top:8px}.olw{max-height:520px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:10px;background:var(--panel2)}
+.oln{display:flex;flex-direction:column;gap:6px}.olkids{display:flex;flex-direction:column;gap:8px;margin-left:22px;padding-left:14px;border-left:2px solid var(--line)}
+.olc{display:flex;gap:12px;align-items:flex-start;background:var(--panel);border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer}.olc:hover{border-color:var(--blue)}
+.olc .mb{width:84px}.ol.big .olc .mb{width:110px}.olb{flex:1;min-width:0}
+.olm{font-size:12.5px;color:var(--muted)}.olm span[data-my]{font-weight:700;color:var(--ink)}.olm span:hover{text-decoration:underline}.olm .me{background:var(--blue);color:#fff!important;border-radius:3px;padding:0 2px}.olm u{text-decoration:none;font-size:11px;font-weight:700;color:var(--blue);text-transform:uppercase;letter-spacing:.02em;margin-right:4px}
+.olt{font-size:16px;font-weight:700;margin:3px 0 2px;line-height:1.25}.ol.big .olt{font-size:18px}.olp{font-size:14px;line-height:1.35}.ol.big .olp{font-size:15px}.olf{font-size:12px;color:var(--muted);margin-top:4px}.olf em{color:var(--red);font-style:normal}
+.olx{display:inline-block;font-size:11px;font-weight:700;color:#fff;background:#d9822b;border-radius:10px;padding:1px 7px;vertical-align:2px}.olc.sharp{border-left:5px solid #d9822b}
+.olc.path{border-color:var(--blue)}.olc.cur{border:2.5px solid var(--blue);background:var(--sel)}.olc.ok{background:light-dark(#eaf5ea,#263322)}.olc.due .olf::after{content:" ●";color:#e68f00}
+.olk{align-self:flex-start;margin-left:22px;border:0;background:none;color:var(--blue);font:inherit;font-size:13.5px;font-weight:600;cursor:pointer;padding:2px 4px;text-align:left}.olk:hover{text-decoration:underline}@media(max-width:600px){.olc .mb,.ol.big .olc .mb{width:64px}.olt,.ol.big .olt{font-size:15px}.olp,.ol.big .olp{font-size:13.5px}.olkids{margin-left:8px;padding-left:8px}.olk{margin-left:8px}.olc{padding:8px;gap:9px}}
 .mpsec{margin-bottom:14px}.mchips{display:flex;gap:6px;flex-wrap:wrap}@media(max-width:700px){.mchips{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}.mchips .btn{flex:none}}.mpw.big{max-height:none;margin-top:10px;padding:16px}.mpi.big .mpb{font-size:15px;padding:6px 10px 8px}.mpi.big .mpb u{font-size:11.5px}.mpi.big .mpb s{-webkit-line-clamp:4}.mpb s span[data-my]{font-weight:700}
 .mp{margin:0 0 10px}.mp>summary{cursor:pointer;margin-bottom:6px}.mpw{overflow:auto;max-height:340px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);padding:10px}.mpi{position:relative}.mpi svg{position:absolute;inset:0;overflow:visible}.mpi path{fill:none;stroke:#bbb;stroke-width:2}.mpi path.on{stroke:var(--blue);stroke-width:3.5}
 .mpb{position:absolute;box-sizing:border-box;border:1.5px solid var(--line);background:var(--panel);border-radius:8px;padding:4px 8px 6px;cursor:pointer;overflow:hidden;font-size:13px;line-height:1.25;display:flex;flex-direction:column;justify-content:center;text-align:left}
@@ -296,26 +305,26 @@ ul.ideas li{margin-bottom:6px}
 .tut .opts .btn{min-height:40px}
 </style>
 
-<script src="content.js?v=1797549356"></script>
-<script src="pgn-data.js?v=1797549356"></script>
-<script src="engine.js?v=1797549356"></script>
-<script src="sf.js?v=1797549356"></script>
-<script src="app.js?v=1797549356"></script>
-<script src="rep-legacy.js?v=1797549356"></script>
-<script src="repertoire.js?v=1797549356"></script>
-<script src="ideas.js?v=1797549356"></script>
-<script src="map-ideas.js?v=1797549356"></script>
-<script src="guide-pos.js?v=1797549356"></script>
-<script src="openings.js?v=1797549356"></script>
-<script src="endgames.js?v=1797549356"></script>
-<script src="profile.js?v=1797549356"></script>
-<script src="train.js?v=1797549356"></script>
-<script src="play.js?v=1797549356"></script>
-<script src="tactics.js?v=1797549356"></script>
-<script src="plan.js?v=1797549356"></script>
-<script src="qrcode.js?v=1797549356"></script>
-<script src="sync.js?v=1797549356"></script>
-<script src="live.js?v=1797549356"></script>
+<script src="content.js?v=1797549798"></script>
+<script src="pgn-data.js?v=1797549798"></script>
+<script src="engine.js?v=1797549798"></script>
+<script src="sf.js?v=1797549798"></script>
+<script src="app.js?v=1797549798"></script>
+<script src="rep-legacy.js?v=1797549798"></script>
+<script src="repertoire.js?v=1797549798"></script>
+<script src="ideas.js?v=1797549798"></script>
+<script src="map-ideas.js?v=1797549798"></script>
+<script src="guide-pos.js?v=1797549798"></script>
+<script src="openings.js?v=1797549798"></script>
+<script src="endgames.js?v=1797549798"></script>
+<script src="profile.js?v=1797549798"></script>
+<script src="train.js?v=1797549798"></script>
+<script src="play.js?v=1797549798"></script>
+<script src="tactics.js?v=1797549798"></script>
+<script src="plan.js?v=1797549798"></script>
+<script src="qrcode.js?v=1797549798"></script>
+<script src="sync.js?v=1797549798"></script>
+<script src="live.js?v=1797549798"></script>
 <script>if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(function(){});</script>
 </body>
 </html>
