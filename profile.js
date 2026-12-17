@@ -72,6 +72,7 @@ window.ANALYZE = (function () {
           }
           row.maxE = Math.max(row.maxE, s * ev); row.minE = Math.min(row.minE, s * ev);
           prev = ev; pos = C.apply(pos, m);
+          if (!row.conv && mover !== me && k >= 15 && s * ev >= 250 && s * ev < 2000 && C.legal(pos).length) row.conv = { fen: C.fen(pos), e: s * ev, ply: k + 1 };
         }
       }
       out.rows.push(row);
@@ -111,6 +112,7 @@ window.ANALYZE = (function () {
       black: { n: rows.filter(r => r.me === 'b').length, score: Math.round(sum(rows.filter(r => r.me === 'b'), r => r.score) / Math.max(1, rows.filter(r => r.me === 'b').length) * 100) },
       openings: { w: op('w'), b: op('b') },
       puzzles: cands.slice(0, 60),
+      conv: rows.filter(r => r.conv).sort((a, b) => (a.score === 1) - (b.score === 1)).slice(0, 15).map(r => Object.assign({ url: r.url, date: r.date, opening: r.openingFull, me: r.me, result: r.score }, r.conv)),
       turns: rows.filter(r => r.turn).slice(0, 15).map(r => Object.assign({ url: r.url, date: r.date, opening: r.openingFull, me: r.me }, r.turn)),
       rep: repReport(rows),
       range: rows.length ? [rows[rows.length - 1].date, rows[0].date] : []

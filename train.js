@@ -5,7 +5,7 @@ const main = document.querySelector('main');
 
 /* ---------- Dnes ---------- */
 const dn = document.createElement('section'); dn.className = 'view'; dn.id = 'v-dnes';
-dn.innerHTML = '<div class="card hero" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)"><div><h1>Dnešní trénink</h1><p id="dnIntro"></p><div class="stats" id="dnStats"></div>' +
+dn.innerHTML = '<div class="card hero" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)"><div><h1 style="font-size:28px">Volný trénink mimo plán</h1><p id="dnIntro"></p><div class="stats" id="dnStats"></div>' +
   '<p class="small"><label>Týdenní cíl: <select id="dnGoal" style="min-height:40px;font-size:15px;background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:4px">' + [2, 3, 4, 5, 6, 7].map(n => '<option value="' + n + '">' + n + ' dny tréninku</option>').join('') + '</select></label></p></div>' +
   '<div id="dnWeek"></div></div>' +
   '<div class="tasks" id="dnTasks"></div>' +
@@ -23,7 +23,7 @@ function renderDnes() {
   const today = A.todayKey(), done = A.P.daily[today] || {}, wk = weekDays();
   const trainedDays = wk.filter(k => Object.keys(A.P.daily[k] || {}).length >= 3).length;
   $d('#dnGoal').value = String(A.P.goal || 3);
-  $d('#dnIntro').textContent = 'Zhruba 15 minut. Den se počítá do série, když splníš aspoň 3 z 5 úkolů.' + (A.P.profile ? '' : ' Tip: nahraj v Profilu své partie z Lichessu a trénink se přizpůsobí tvým slabinám.');
+  $d('#dnIntro').textContent = 'Krátké úkoly navíc, když máš chuť. Den se počítá do série, když splníš aspoň 3 z 5.' + (A.P.profile ? '' : ' Tip: nahraj v Profilu své partie z Lichessu a trénink se přizpůsobí tvým slabinám.');
   $d('#dnStats').innerHTML = [[A.streak(), 'dní v sérii'], [trainedDays + '/' + (A.P.goal || 3), 'tento týden'], [Object.keys(done).length + '/5', 'dnes']].map(([a, b]) => '<div><b>' + a + '</b><span>' + b + '</span></div>').join('');
   $d('#dnWeek').innerHTML = '<div class="week">' + wk.map((k, i) => { const n = Object.keys(A.P.daily[k] || {}).length; return '<div><i class="' + (n >= 3 ? 'on' : n ? 'part' : '') + (k === today ? ' today' : '') + '"></i>' + DAYN[i] + '</div>'; }).join('') + '</div>';
   const due = V.zahajeni ? V.zahajeni.dueCount() : 0, idd = V.zahajeni && V.zahajeni.ideasDue ? V.zahajeni.ideasDue() : 0, ek = V.koncovky ? V.koncovky.nextId() : 0, E = window.ENDGAMES || [];

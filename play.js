@@ -51,7 +51,7 @@ const STARTS = {
     { id: 'g-lb', name: 'Lasker – Bauer 1889 (za bílé)', pos: () => A.GAMES[2].main[60].pos, side: 'w', text: 'Po slavné oběti dvou střelců má bílý dámu za věž. Dotáhni výhodu do konce.' },
     { group: 'Typické koncovky z praxe', id: 'p-out', name: 'Vzdálený volný pěšec', fen: '8/5pk1/6p1/7p/P6P/6P1/5PK1/8 w - - 0 1', side: 'w', text: 'Pěšec a odláká krále, tvůj král pak sní pěšce na druhém křídle.' },
     { id: 'p-king', name: 'Aktivní král', fen: '8/p4pk1/1p4p1/3K3p/P6P/1P4P1/5P2/8 w - - 0 1', side: 'w', text: 'Materiál je stejný, ale tvůj král je ve středu. Vnikni s ním do tábora soupeře.' },
-    { id: 'p-nb', name: 'Dobrý jezdec proti špatnému střelci', fen: '8/4k3/1p1p4/pPpPp1p1/P1P1P1P1/3NK3/8/2b5 w - - 0 1', side: 'w', text: 'Černý střelec naráží na vlastní pěšce. Najdi cestu jezdcem i králem.' },
+    { id: 'p-nb', name: 'Dobrý jezdec proti špatnému střelci', fen: '8/2b1k3/1p1p4/pP1Pp3/P3P3/3NK3/7P/8 w - - 0 1', side: 'w', text: 'Černý střelec naráží na vlastní pěšce. Král jde přes f3 a g4 na f5, jezdec hledá slabé pěšce.' },
     { id: 'p-nn', name: 'Jezdcovka s pěšcem navíc', fen: '8/5pk1/4n1p1/7p/2N4P/6P1/1P3PK1/8 w - - 0 1', side: 'w', text: 'Pěšec b navíc. Vytvoř volného pěšce a přiveď krále.' },
     { id: 'p-bb', name: 'Stejnobarevní střelci', fen: '8/1p3pk1/p1b3p1/P6p/1PB4P/6P1/5PK1/8 w - - 0 1', side: 'w', text: 'Černí pěšci na bílých polích jsou terče pro tvého střelce. Přiveď krále.' },
     { id: 'p-rr', name: 'Věžovka s pěšcem navíc', fen: '8/5pk1/6p1/R6p/r6P/6P1/1P3PK1/8 w - - 0 1', side: 'w', text: 'Nejčastější koncovka v praxi. Věž patří za volného pěšce.' },
@@ -72,7 +72,9 @@ function startsFor(W) {
   const mine = t.map((x, i) => ({ group: i ? undefined : 'Dohraj svou prohru (z Lichessu)', id: 'turn-' + x.fen, name: (x.date || '') + ' · ' + (x.opening || '').split(':')[0] + ' (za ' + (x.me === 'w' ? 'bílé' : 'černé') + ')', fen: x.fen + ' 0 1', side: x.me,
     text: 'Tady se partie zlomila. Zahrál jsi ' + x.played + ' a hodnocení kleslo z ' + (x.before / 100).toFixed(1) + ' na ' + (x.after / 100).toFixed(1) + '. Najdi lepší pokračování a dohraj partii proti enginu.' + (x.url ? ' Originál: ' + x.url : '') }));
   if (!mine.length) mine.push({ group: 'Dohraj svou prohru (z Lichessu)', id: 'turn-none', name: 'Nejdřív stáhni partie v Profilu', text: 'V Profilu zadej jméno z Lichessu a stáhni partie. Pak tu najdeš momenty, kdy se tvé prohrané partie zlomily.', none: true });
-  return base.slice(0, 1).concat(mine, base.slice(1));
+  const cv = ((A.P.profile && A.P.profile.conv) || []).map((x, i) => ({ group: i ? undefined : 'Dotáhni svou vyhranou pozici (z Lichessu)', id: 'conv-' + x.fen, name: (x.date || '') + ' · ' + (x.opening || '').split(':')[0] + (x.result === 1 ? ' (vyhráno)' : x.result === 0.5 ? ' (remíza!)' : ' (prohráno!)'), fen: x.fen + ' 0 1', side: x.me,
+    text: 'V téhle pozici jsi měl výhodu ' + (x.e / 100).toFixed(1) + '. ' + (x.result === 1 ? 'Partii jsi vyhrál, zkus to teď proti enginu.' : 'Partii jsi přesto nevyhrál.') + ' Hraj jednoduše: vyměňuj figury, ne pěšce, hlídej soupeřovy šachy a braní a nespěchej.' }));
+  return base.slice(0, 1).concat(mine, cv, base.slice(1));
 }
 const sec = document.createElement('section'); sec.className = 'view'; sec.id = 'v-hra';
 sec.innerHTML = '<div class="gv"><div><div class="pl"><span id="hTop"></span><span class="res" id="hInfo"></span></div><div class="hbub" id="hBub" hidden></div><div id="hBoard"></div>' +
@@ -191,6 +193,7 @@ function finish(r) {
   else if (r.win === 'draw') { S.cls = ''; S.msg = k ? 'Remíza! Nikdo nevyhrál, oba jsme byli skvělí. 🤝' : 'Remíza (' + r.why + ').'; }
   else { S.cls = 'fb-no'; S.msg = k ? 'Tentokrát jsem vyhrál já, ale hrál jsi moc dobře! 💪 Dáme odvetu?' : 'Prohrál jsi (' + r.why + ').'; }
   if (!k) { const bad = S.hist.filter(h => h.by === S.side && h.loss >= 150); if (bad.length) S.msg += ' Největší chyby: ' + bad.slice(0, 3).map(h => h.no + h.san).join(', ') + '.'; }
+  if (S.start && S.start.onDone) { try { S.start.onDone(r); } catch (e) {} }
   event('KONEC HRY: ' + S.msg + (k ? ' Pochval dítě a zeptej se, jestli si dá odvetu.' : ' Udělej krátký rozbor: 1–2 klíčové momenty, ukaž je na šachovnici.'), true);
   render();
 }
@@ -336,7 +339,8 @@ function render() {
   $('#hTop').textContent = (k ? 'Hraješ proti: ' : 'Soupeř: ') + L.name;
   $('#hInfo').textContent = S.balls ? '⚽ ' + S.balls.length + ' · tahů ' + S.lmoves : k ? '⭐ ' + S.stars : 'tah ' + (S.hist.length >> 1);
   if (S.balls) $('#hTop').textContent = 'Lekce: ' + S.start.name;
-  const turnMsg = S.over ? S.msg : S.thinking ? (k ? pick(['Hmm, přemýšlím… 🤔', 'Kam jen skočit… 🤔', 'Moment, vymýšlím plán… 🤔']) : 'Soupeř přemýšlí…') : S.msg || (k ? 'Jsi na tahu! 😊' : 'Jsi na tahu.');
+  const goal = !k && !S.over && S.start && S.start.id === 'plan' && S.start.text ? '🎯 ' + S.start.text + ' ' : '';
+  const turnMsg = S.over ? S.msg : goal + (S.thinking ? (k ? pick(['Hmm, přemýšlím… 🤔', 'Kam jen skočit… 🤔', 'Moment, vymýšlím plán… 🤔']) : 'Soupeř přemýšlí…') : S.msg || (k ? 'Jsi na tahu! 😊' : 'Jsi na tahu.'));
   S.msg = S.over ? S.msg : '';
   const engKind = window.Engine.status.kind;
   $('#hPane').innerHTML = '<p class="note ' + S.cls + (k ? ' big' : '') + '" style="font-weight:400">' + esc(turnMsg) + '</p>' +
@@ -384,5 +388,14 @@ st.textContent = '.hseg{display:flex;gap:6px;margin:6px 0 10px}.hseg button,.hle
   '@media (prefers-reduced-motion:reduce){.hconf{display:none}}';
 document.head.appendChild(st);
 
-window.APPVIEWS.hra = { render: () => { window.Engine.boot(); render(); } };
+window.APPVIEWS.hra = { render: () => { window.Engine.boot(); render(); },
+  /* used by the training plan: start a position with a given strength and a callback when the game ends */
+  startCustom: st => { const p = P(); p.who = 'adult'; if (st.level) p.level.adult = st.level; applyKid(); A.save();
+    let fen = st.fen; if (!fen && st.moves) fen = C.fen(line(st.moves)); if (fen && fen.trim().split(/\s+/).length === 4) fen += ' 0 1';
+    const base = st.start ? startsFor('adult').find(x => x.id === st.start) : null;
+    const o = Object.assign({}, base || {}, { id: 'plan', name: st.name || (base && base.name) || 'Pozice z plánu', side: st.side || (base && base.side), text: st.text || (base && base.text) || '', onDone: st.onDone });
+    if (fen) o.fen = fen;
+    location.hash = '#hra'; setTimeout(() => begin(o), 80); },
+  startInfo: id => startsFor('adult').find(x => x.id === id) || null,
+  convList: () => startsFor('adult').filter(x => String(x.id).startsWith('conv-')) };
 }

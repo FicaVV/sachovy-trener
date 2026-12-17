@@ -101,7 +101,7 @@ const tutor = A.Tutor($('#oTutor'), () => {
   const pos = curPos();
   const secret = S.mode === 'drill' || (S.mode === 'trap' && !S.trap.done) || (S.mode === 'open' && S.tab === 'ideas' && S.story && !S.story.solved);
   return { pos, ply: 1, openingEnd: 99, title: S.op ? 'Škola zahájení: ' + S.op.name : 'Škola zahájení',
-    desc: MG.game && S.plan && S.plan.mg ? 'Žák si prohlíží vzorovou partii ' + MG.game.x.white.name + ' – ' + MG.game.x.black.name + ' (' + MG.game.x.year + ') ilustrující myšlenku zahájení ' + S.op.name + '. Tahy partie od začátku: ' + MG.game.nodes.slice(1, MG.game.i + 1).map(n => n.san).join(' ') + '.' : S.mode === 'open' && S.tab === 'ideas' && S.story && S.story.op === S.op ? 'Žák prochází myšlenky zahájení, krok „' + IDEAS[S.op.id][S.story.i].t + '“: ' + (IDEAS[S.op.id][S.story.i].txt || IDEAS[S.op.id][S.story.i].quiz.ask) + (IDEAS[S.op.id][S.story.i].quiz && !S.story.solved ? ' (Žák řeší otázku, neprozrazuj odpověď.)' : '') : S.mode === 'drill' ? 'Žák opakuje větev zpaměti.' : S.mode === 'trap' ? 'Žák řeší past: ' + S.trap.t.title + '.' : 'Žák prochází repertoár a ptá se trenéra.',
+    desc: MG.game && S.plan && S.plan.mg ? 'Žák si prohlíží vzorovou partii ' + MG.game.x.white.name + ' – ' + MG.game.x.black.name + ' (' + MG.game.x.year + ') ilustrující myšlenku zahájení ' + S.op.name + '. Tahy partie od začátku: ' + MG.game.nodes.slice(1, MG.game.i + 1).map(n => n.san).join(' ') + '.' : S.mode === 'open' && S.tab === 'ideas' && S.story && S.story.op === S.op ? 'Žák prochází myšlenky zahájení, krok „' + STEPS()[S.story.i].t + '“: ' + (STEPS()[S.story.i].txt || STEPS()[S.story.i].quiz.ask) + (STEPS()[S.story.i].quiz && !S.story.solved ? ' (Žák řeší otázku, neprozrazuj odpověď.)' : '') : S.mode === 'drill' ? 'Žák opakuje větev zpaměti.' : S.mode === 'trap' ? 'Žák řeší past: ' + S.trap.t.title + '.' : 'Žák prochází repertoár a ptá se trenéra.',
     moves: curMovesText(), comment: S.mode === 'open' && S.node && !S.off.length && !S.plan ? S.node.comment : '', secret, shapes: [], knowledge: knowledge(),
     onSave: S.mode === 'open' ? (q, a) => { const k = posKey(pos); (A.P.notes[k] = A.P.notes[k] || []).push({ q, a, d: A.todayKey() }); A.save(); if (S.mode === 'open' && S.tab === 'tree') renderOpen(); A.toast('Uloženo k pozici.'); } : null };
 }, () => board);
@@ -127,7 +127,7 @@ function setTabs(on) {
   $('#oTabs').querySelectorAll('button').forEach(b => { b.classList.toggle('on', b.dataset.t === S.tab); b.setAttribute('aria-selected', b.dataset.t === S.tab); });
   $('#oTabs').querySelector('[data-t="traps"]').hidden = !(S.op && S.op.traps && S.op.traps.length);
   $('#oTabs').querySelector('[data-t="guide"]').hidden = !(S.op && S.op.guide);
-  $('#oTabs').querySelector('[data-t="ideas"]').hidden = !(S.op && IDEAS[S.op.id]);
+  $('#oTabs').querySelector('[data-t="ideas"]').hidden = !(S.op && (S.lesson || IDEAS[S.op.id]));
 }
 $('#oTabs').querySelectorAll('button').forEach(b => b.onclick = () => { S.tab = b.dataset.t; S.plan = null; S.evalMsg = ''; if (S.tab === 'ideas') { storyGo(S.story && S.story.op === S.op ? S.story.i : 0, true); return; } renderOpen(); });
 
@@ -164,8 +164,8 @@ function opRow(o) {
 /* ---------- opening (tree / guide / traps) ---------- */
 function openOp(o, opt = {}) {
   S.review = null;
-  S.mode = 'open'; S.op = o; S.off = []; S.plan = null; S.evalMsg = ''; S.tab = !opt.focus && IDEAS[o.id] ? 'ideas' : 'tree'; S.orient = o.side; S.focus = opt.focus || null;
-  S.node = opt.focus ? o.root : o.startNode; tutor.reset(); if (window.Engine) Engine.boot(); if (S.tab === 'ideas') { storyGo(S.story && S.story.op === o ? S.story.i : 0, true); } else renderOpen();
+  S.lesson = opt.lesson || null; S.mode = 'open'; S.op = o; S.off = []; S.plan = null; S.evalMsg = ''; S.tab = S.lesson || (!opt.focus && IDEAS[o.id]) ? 'ideas' : 'tree'; S.orient = o.side; S.focus = opt.focus || null;
+  S.node = opt.focus ? o.root : o.startNode; tutor.reset(); if (window.Engine) Engine.boot(); if (S.tab === 'ideas') { storyGo(!S.lesson && S.story && S.story.op === o ? S.story.i : 0, true); } else renderOpen();
   if (opt.focus) A.toast('Projdi větev šipkou ▶ nebo táhni sám.');
 }
 function focusChild(n) {
@@ -174,7 +174,7 @@ function focusChild(n) {
 }
 function step(d) {
   if (S.mode === 'open' && S.tab === 'ideas' && MG.game && S.plan && S.plan.mg) { const G = MG.game; G.i = Math.max(0, Math.min(G.nodes.length - 1, d === -2 ? 0 : d === 2 ? G.nodes.length - 1 : G.i + d)); mgRender(); return; }
-  if (S.mode === 'open' && S.tab === 'ideas' && S.story) { const n = IDEAS[S.op.id].length; storyGo(d === -2 ? 0 : d === 2 ? n - 1 : Math.max(0, Math.min(n - 1, S.story.i + d))); return; }
+  if (S.mode === 'open' && S.tab === 'ideas' && S.story) { const n = STEPS().length; storyGo(d === -2 ? 0 : d === 2 ? n - 1 : Math.max(0, Math.min(n - 1, S.story.i + d))); return; }
   if (S.mode !== 'open' || S.tab !== 'tree') return;
   S.plan = null; S.evalMsg = '';
   if (S.off.length) { if (d < 0) S.off = d === -2 ? [] : S.off.slice(0, -1); renderOpen(); return; }
@@ -263,18 +263,19 @@ function renderOpen() {
 }
 /* ---------- ideas: story mode ---------- */
 const IDEAS = window.IDEAS || {};
+const STEPS = () => S.lesson ? S.lesson.steps : IDEAS[S.op.id];
 let storyTimer = 0;
 function storyGo(i, instant) {
   MG.game = null;
   if (READ.on) readStop();
-  const steps = IDEAS[S.op.id], st = steps[i], prev = S.story && S.story.op === S.op ? steps[S.story.i] : null;
-  const r = playMoves(st.moves), lm = r.list[r.list.length - 1];
+  const steps = STEPS(), st = steps[i], prev = S.story && S.story.op === S.op ? steps[S.story.i] : null;
+  const r = st.fen ? { pos: C.fromFen(st.fen), list: [] } : playMoves(st.moves), lm = r.list[r.list.length - 1];
   S.story = { op: S.op, i, solved: !st.quiz, tries: 0, msg: '', cls: '' };
   const full = parseShapeList(st.shapes);
   S.plan = { pos: r.pos, shapes: [], last: lm ? lm.move : null, story: true };
   clearTimeout(storyTimer); renderOpen();
   /* animate the moves that are new since the previous step, then draw the arrows one by one */
-  const pm = prev ? prev.moves.trim() : '', cm = st.moves.trim();
+  const pm = prev && !prev.fen ? (prev.moves || '').trim() : '', cm = (st.moves || '').trim();
   let k0 = 0;
   if (instant) k0 = r.list.length;
   else if (pm && (cm + ' ').startsWith(pm + ' ')) k0 = pm.split(/\s+/).length;
@@ -288,13 +289,13 @@ function storyGo(i, instant) {
   storyTimer = setTimeout(() => run(0), 250);
 }
 function storyMove(m) {
-  const st = IDEAS[S.op.id][S.story.i], s = S.story;
+  const st = STEPS()[S.story.i], s = S.story;
   if (!st.quiz || s.solved) { board.shake(); return; }
   const pos = S.plan.pos, san = C.san(pos, m);
   const ok = st.quiz.ok.some(x => { const mm = C.parseSan(pos, x); return mm && mm.from === m.from && mm.to === m.to; });
   if (ok) {
     s.solved = true; s.cls = 'fb-ok'; s.msg = 'Ano! ' + st.quiz.a;
-    ideaGrade(S.op.id + ':' + s.i, s.tries === 0 && !s.shown);
+    if (!S.lesson) ideaGrade(S.op.id + ':' + s.i, s.tries === 0 && !s.shown); else if (st._ref) ideaGrade(st._ref[0] + ':' + st._ref[1], s.tries === 0 && !s.shown);
     S.plan = { pos: C.apply(pos, m), shapes: parseShapeList(st.quiz.shapes), last: m, story: true, before: pos };
   } else {
     s.tries++; s.cls = 'fb-no'; s.msg = san + ' tu není hlavní myšlenka. ' + (s.tries >= 2 ? 'Klidně si ukaž řešení nebo se zeptej trenéra.' : 'Zkus to ještě jednou.'); board.shake();
@@ -390,7 +391,7 @@ function sentShapes(t, all) {
 }
 function readStop() { READ.on = false; READ.tok++; A.stopSpeech(); document.querySelectorAll('#oPane .rs').forEach(e => e.classList.remove('on')); const b = $('#sRead'); if (b) b.textContent = '🔊 Přečíst'; if (S.plan && S.plan.story) draw(); }
 async function readStep() {
-  const steps = IDEAS[S.op.id], st = steps[S.story.i], q = st.quiz;
+  const steps = STEPS(), st = steps[S.story.i], q = st.quiz;
   const text = (st.t + '. ') + (st.txt || '') + (q ? ' ' + (S.story.solved ? S.story.msg : q.ask) : '');
   if (window.LIVE && window.LIVE.ready && window.LIVE.ready()) { window.LIVE.narrate(text); A.toast('Čte Živý trenér.'); return; }
   READ.on = true; const tok = ++READ.tok; $('#sRead').textContent = '■ Zastavit';
@@ -414,16 +415,17 @@ async function readStep() {
   }
 }
 function renderIdeas() {
-  const steps = IDEAS[S.op.id], s = S.story, st = steps[s.i], q = st.quiz;
+  const steps = STEPS(), s = S.story, st = steps[s.i], q = st.quiz;
   board.set({ pos: S.plan.pos, orient: S.orient, last: S.plan.last, shapes: S.plan.shapes, interactive: !!q && !s.solved });
   $('#oPane').innerHTML = '<div class="sprog">' + steps.map((x, i) => '<button class="' + (i === s.i ? 'on' : '') + (x.quiz ? ' q' : '') + '" data-si="' + i + '" aria-label="Krok ' + (i + 1) + '">' + (x.quiz ? '?' : i + 1) + '</button>').join('') + '</div>' +
     (S.review ? '<p class="small muted" style="margin:0">Opakování myšlenek · ' + esc(S.op.name) + '</p>' : '') +
+    (S.lesson ? '<p class="small muted" style="margin:0">Lekce z plánu · ' + esc(S.lesson.title) + ' · krok ' + (s.i + 1) + '/' + steps.length + '</p>' : '') +
     '<h3 class="stit">' + esc(st.t) + '</h3>' +
     (st.txt ? '<p class="stxt">' + esc(st.txt) + '</p>' : '') +
     (q ? '<p class="note ' + (s.cls || '') + '" style="font-weight:400">' + esc(s.msg || q.ask) + '</p>' + (!s.solved && s.tries >= 1 ? '<button class="btn sm" id="sShow">Ukázat řešení</button>' : '') : '') +
     '<div class="row" style="margin-top:12px"><button class="btn" id="sPrev"' + (s.i ? '' : ' disabled') + '>◀ Předchozí</button>' +
     (S.review && s.solved ? '<button class="btn pri" id="sRev">Další myšlenka k zopakování ▶ (' + S.review.length + ')</button>' : '') +
-    (S.review && !s.solved ? '' : s.i < steps.length - 1 ? '<button class="btn' + (S.review ? '' : ' pri') + '" id="sNext">Další ▶</button>' : '<button class="btn pri" id="sTree">Projít strom tahů</button>') +
+    (S.lesson && s.i === steps.length - 1 && s.solved ? '<button class="btn pri" id="sLesDone">Lekce hotová ✓</button>' : S.review && !s.solved ? '' : s.i < steps.length - 1 ? '<button class="btn' + (S.review ? '' : ' pri') + '" id="sNext">Další ▶</button>' : '<button class="btn pri" id="sTree">Projít strom tahů</button>') +
     '<button class="btn" id="sReplay" title="Přehrát znovu">↻</button><button class="btn" id="sRead">' + (READ.on ? '■ Zastavit' : '🔊 Přečíst') + '</button></div>' +
     '<label class="small hchk" style="display:flex;gap:6px;align-items:center;margin-top:8px"><input type="checkbox" id="sAuto"' + (READ.auto ? ' checked' : '') + '> Číst dál a pokračovat dalšími kroky</label>' +
     '<p class="small muted" style="margin-top:10px">Zeptej se trenéra: „Proč je tady tenhle plán dobrý?“ nebo „Co když soupeř zahraje něco jiného?“</p>' +
@@ -434,6 +436,7 @@ function renderIdeas() {
   if ($('#sTree')) $('#sTree').onclick = () => { S.tab = 'tree'; S.plan = null; renderOpen(); };
   $('#sReplay').onclick = () => { const keep = s.i; S.story = null; storyGo(keep); };
   if ($('#sRev')) $('#sRev').onclick = () => nextReview();
+  if ($('#sLesDone')) $('#sLesDone').onclick = () => { const L = S.lesson; S.lesson = null; S.story = null; S.mode = 'list'; if (L.onDone) L.onDone(); };
   $('#mgBox').ontoggle = () => { MG.open = $('#mgBox').open; if (MG.open) mgLoad(); };
   if (MG.open) mgLoad();
   $('#sRead').onclick = () => { if (READ.on) readStop(); else readStep(); };
@@ -649,6 +652,9 @@ document.head.appendChild(st);
 window.APPVIEWS.zahajeni = {
   render: () => { if (S.mode === 'drill' && S.drill) renderDrill(); else if (S.mode === 'trap') renderTrap(); else if (S.mode === 'open') renderOpen(); else renderList(); },
   dueCount: () => dueIds().length,
+  openLesson: (key, onDone) => { const L = (window.LESSONS || {})[key]; if (!L || !OPS_BY_ID[L.op]) return false;
+    const steps = L.steps.map(x => x.ref ? Object.assign({ _ref: x.ref }, IDEAS[x.ref[0]][x.ref[1]]) : x).filter(x => x && (x.moves !== undefined || x.fen));
+    location.hash = '#zahajeni'; setTimeout(() => { S.review = null; S.story = null; openOp(OPS_BY_ID[L.op], { lesson: { key, title: L.title, steps, onDone } }); }, 50); return true; },
   ideasDue: () => ideasDue().length,
   startIdeas: () => { location.hash = '#zahajeni'; setTimeout(() => {
     let q = ideasDue();
