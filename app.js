@@ -144,9 +144,10 @@ function Board(host, opt = {}) {
     const ms = C.legal(st.pos).filter(m => m.from === from && m.to === to);
     if (!ms.length) return false;
     const m = ms.find(x => !x.promo || x.promo === 'Q');
-    select(-1); opt.onMove && opt.onMove(m); return true;
+    justMoved = { from, to, drag: !!dragging };
+    select(-1); opt.onMove && opt.onMove(m); justMoved = null; return true;
   }
-  let sw = null;
+  let sw = null, justMoved = null, dragging = false;
   el.addEventListener('pointerdown', e => {
     const s = sqAt(e); if (s < 0) return;
     sw = opt.onSwipe ? { x: e.clientX, y: e.clientY } : null;
@@ -167,14 +168,25 @@ function Board(host, opt = {}) {
     if (sw && !drag) { const dx = e.clientX - sw.x, dy = e.clientY - sw.y; sw = null; if (Math.abs(dx) > 50 && Math.abs(dy) < 45) { opt.onSwipe(dx < 0 ? 1 : -1); return; } }
     sw = null;
     if (!drag) return;
-    const d = drag; drag = null; d.p.classList.remove('drag'); d.p.style.transform = '';
-    if (d.moved) { const s = sqAt(e); if (s >= 0 && s !== d.s && !tryMove(d.s, s)) select(-1); }
+    const d = drag; drag = null;
+    if (d.moved) { const s = sqAt(e); dragging = true; const ok = s >= 0 && s !== d.s && tryMove(d.s, s); dragging = false; if (!ok || d.p.isConnected) { d.p.classList.remove('drag'); d.p.style.transform = ''; } if (!ok) select(-1); }
+    else { d.p.classList.remove('drag'); d.p.style.transform = ''; }
   };
   el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
   return {
     set(o) {
-      const pp = st.pos, pl = st.last;
-      Object.assign(st, o); sel = -1; dests = []; draw();
+      const pp = st.pos, pl = st.last, po = st.orient;
+      Object.assign(st, o); sel = -1; dests = [];
+      if (st.pos === pp && st.orient === po && !drag) { drawSquares(); drawArrows(); } else draw();
+      /* slide the moved piece (and the rook when castling) from its old square, unless it was dragged there */
+      const L = st.last;
+      if (o.pos && pp && o.pos !== pp && L && po === st.orient && pp.b[L.from] && st.pos.b[L.to] && !(justMoved && justMoved.drag && justMoved.from === L.from && justMoved.to === L.to) && (!pl || pl.from !== L.from || pl.to !== L.to) && !st.pos.b[L.from]) {
+        const slide = (f, t) => { const pe = pcs.querySelector('piece[data-s="' + t + '"]'); if (!pe) return; const [x1, y1] = xy(f), [x2, y2] = xy(t);
+          pe.style.transition = 'none'; pe.style.transform = 'translate(' + (x1 - x2) * 100 + '%,' + (y1 - y2) * 100 + '%)'; void pe.offsetWidth;
+          pe.style.transition = 'transform .16s ease-out'; pe.style.transform = ''; };
+        slide(L.from, L.to);
+        const k = pp.b[L.from]; if (k && k[1] === 'K' && Math.abs(L.to - L.from) === 2) { const r0 = L.to > L.from ? L.from + 3 : L.from - 4, r1 = L.to > L.from ? L.from + 1 : L.from - 1; slide(r0, r1); }
+      }
       if (o.pos && o.pos !== pp && st.last && (!pl || pl.from !== st.last.from || pl.to !== st.last.to || o.pos.turn !== (pp && pp.turn)) && host.offsetParent && !opt.silent) moveSound(pp, st.pos, st.last);
     },
     shapes(sh) { st.shapes = sh; drawSquares(); drawArrows(); },

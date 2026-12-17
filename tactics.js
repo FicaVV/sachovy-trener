@@ -98,7 +98,7 @@ async function liMove(m) {
     S.pos = C.apply(S.pos, m); S.last = m; S.sol++; S.shapes = [];
     if (S.sol >= L.sol.length || !C.legal(S.pos).length) return liFinish();
     S.cls = 'fb-ok'; S.msg = 'Ano! Pokračuj…'; S.busy = true; render();
-    await A.sleep(500);
+    await A.sleep(300);
     const rep = C.fromUci(S.pos, L.sol[S.sol]); S.busy = false;
     if (!rep) return liFinish();
     const rs = C.san(S.pos, rep); S.pos = C.apply(S.pos, rep); S.last = rep; S.sol++;

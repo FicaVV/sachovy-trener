@@ -220,11 +220,13 @@ async function maybeEngine() {
   S.thinking = true; render();
   const pos = S.pos, t0 = Date.now();
   const r = await chooseMove(pos);
-  const wait = (kid() ? 900 : 300) - (Date.now() - t0); if (wait > 0) await new Promise(x => setTimeout(x, wait));
+  const wait = (kid() ? 900 : 250) - (Date.now() - t0); if (wait > 0) await new Promise(x => setTimeout(x, wait));
   S.thinking = false;
   if (S.pos !== pos || S.over) return;
   const cap = pos.b[r.m.to];
   play(r.m);
+  /* rate the user's previous move only after the reply, so the engine answers without waiting for it */
+  if (S.pendRate) { const ph = S.pendRate; S.pendRate = null; setTimeout(() => rate(ph), 0); }
   const san = S.hist[S.hist.length - 1].san, chk = C.inCheck(S.pos, S.pos.turn);
   if (kid()) {
     const said = cap ? pick(['Ham! Sebral jsem ti ' + ACC[cap[1]] + '. 😋', 'Mňam, ' + KIDNAME[cap[1]] + '! Dávej pozor na figurky!', 'Hehe, ' + KIDNAME[cap[1]] + ' je můj! 😜'])
@@ -271,7 +273,7 @@ function userMove(m) {
   play(m); const h = S.hist[S.hist.length - 1];
   if (kid() && cap) { S.stars++; bubble(pick(['Ty jsi mi sebral ' + ACC[cap[1]] + '! To snad ne! 😱', 'Au! Můj ' + KIDNAME[cap[1]] + '! 😭', 'Šikula! ⭐ Získal jsi ' + ACC[cap[1]] + '!'])); }
   event('Žák zahrál ' + h.no + h.san + (cap ? ' a sebral ' + ACC[cap[1]] : '') + '.', kid() && !!cap);
-  rate(h);
+  S.pendRate = h;
   const res = result(); if (res) { render(); return finish(res); }
   render(); maybeEngine();
 }
@@ -381,7 +383,7 @@ const st = document.createElement('style');
 st.textContent = '.hseg{display:flex;gap:6px;margin:6px 0 10px}.hseg button,.hlev button{flex:1;min-height:44px;border:1px solid var(--line);border-radius:6px;background:var(--panel);font:inherit;font-weight:600;cursor:pointer;color:var(--ink)}' +
   '.hseg button.on,.hlev button.on{background:var(--ink);color:var(--panel);border-color:var(--ink)}.hlev{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;margin:6px 0 8px}.hlev button{padding:8px 10px;text-align:left;font-size:14px}.hlev button small{display:block;font-weight:400;opacity:.8;font-size:12px}' +
   '.hgrp{grid-column:1/-1;font-size:13px;color:var(--muted);margin-top:6px}.hlab{font-weight:700;margin-top:10px;font-size:14px}.hgo{width:100%;min-height:48px;margin-top:12px;font-size:17px}.hchk{display:flex;gap:6px;align-items:center;margin-top:8px}.hbad{color:var(--red);font-weight:700}.hdub{color:#b7791f}' +
-  '.hbub{position:relative;background:#fff8d6;color:#3b2f00;border:2px solid #f2c94c;border-radius:14px;padding:8px 14px;margin:0 0 8px;font-size:17px;font-weight:600}.hbub.pop{animation:hpop .35s ease-out}@keyframes hpop{0%{transform:scale(.85);opacity:0}100%{transform:scale(1);opacity:1}}' +
+  '.gv>div:first-child{position:relative}.hbub{position:absolute;left:6%;right:6%;top:0;z-index:30;box-shadow:0 4px 14px rgba(0,0,0,.25);pointer-events:none;background:#fff8d6;color:#3b2f00;border:2px solid #f2c94c;border-radius:14px;padding:8px 14px;margin:0 0 8px;font-size:17px;font-weight:600}.hbub.pop{animation:hpop .35s ease-out}@keyframes hpop{0%{transform:scale(.85);opacity:0}100%{transform:scale(1);opacity:1}}' +
   '.kid .note.big{font-size:20px;font-weight:600!important;border-left-color:#f2c94c}.kid .pl{font-size:18px}.kid .ctl button{font-size:17px}.kid #hSetup h3::after{content:" 🎈"}' +
   '.ball{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:min(5vw,34px);pointer-events:none}.kpath{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin:6px 0}.kpath i{font-style:normal;color:var(--muted)}.kmap{border:1px solid var(--line);border-radius:10px;padding:4px 8px;text-align:center;min-width:60px}.kmap span{font-size:24px;display:block}.kmap small{font-size:11px;color:var(--muted)}.kmap.done{border-color:var(--green);background:#eef6e4}.kalb{display:grid;grid-template-columns:repeat(auto-fill,minmax(70px,1fr));gap:6px;margin:6px 0 4px}.kalb div{border:1px dashed var(--line);border-radius:8px;text-align:center;padding:4px;opacity:.55}.kalb div.on{opacity:1;border-style:solid;border-color:#f2c94c;background:#fff8d6}.kalb span{font-size:26px;display:block}.kalb small{font-size:10px;line-height:1.1;display:block;color:#555}' +
   '.hconf{position:fixed;inset:0;pointer-events:none;z-index:99;overflow:hidden}.hconf i{position:absolute;top:-40px;font-style:normal;font-size:28px;animation:hfall 2.6s linear forwards}@keyframes hfall{to{transform:translateY(110vh) rotate(540deg)}}' +
