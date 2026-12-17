@@ -37,6 +37,41 @@ let pieceImg = false; const redrawers = new Set();
 })();
 
 /* ---------- board component ---------- */
+
+/* ---------- move sounds (synthesised, no files): move, capture, check, end ---------- */
+const SND = (() => {
+  let ac = null;
+  const ctx = () => { if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; } } if (ac.state === 'suspended') ac.resume(); return ac; };
+  document.addEventListener('pointerdown', () => { if (P.sound !== false) ctx(); }, { once: true, capture: true });
+  function knock(a, t, freq, vol, dur) {
+    const n = Math.floor(a.sampleRate * dur), buf = a.createBuffer(1, n, a.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 4);
+    const src = a.createBufferSource(); src.buffer = buf;
+    const f = a.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = 1.4;
+    const g = a.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    src.connect(f); f.connect(g); g.connect(a.destination); src.start(t); src.stop(t + dur + 0.02);
+    const o = a.createOscillator(), og = a.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(freq / 6, t); o.frequency.exponentialRampToValueAtTime(freq / 10, t + dur);
+    og.gain.setValueAtTime(vol * 0.5, t); og.gain.exponentialRampToValueAtTime(0.001, t + dur); o.connect(og); og.connect(a.destination); o.start(t); o.stop(t + dur + 0.02);
+  }
+  function tone(a, t, freq, vol, dur) { const o = a.createOscillator(), g = a.createGain(); o.type = 'triangle'; o.frequency.value = freq; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + dur + 0.02); }
+  return {
+    play(kind) {
+      if (P.sound === false) return; const a = ctx(); if (!a || a.state !== 'running') return; const t = a.currentTime + 0.005;
+      if (kind === 'capture') { knock(a, t, 1500, 0.9, 0.09); knock(a, t + 0.055, 900, 0.7, 0.11); }
+      else knock(a, t, 2100, 0.7, 0.07);
+      if (kind === 'check') tone(a, t + 0.06, 880, 0.12, 0.18);
+      if (kind === 'end') { tone(a, t + 0.08, 660, 0.12, 0.25); tone(a, t + 0.3, 880, 0.12, 0.35); }
+    }
+  };
+})();
+function moveSound(prev, pos, last) {
+  try {
+    const cnt = p => p.b.reduce((n, x) => n + (x ? 1 : 0), 0);
+    const cap = prev && cnt(pos) < cnt(prev);
+    const chk = C.inCheck(pos, pos.turn), none = !C.legal(pos).length;
+    SND.play(none ? 'end' : chk ? 'check' : cap ? 'capture' : 'move');
+  } catch (e) {}
+}
 function Board(host, opt = {}) {
   host.innerHTML = '<div class="board cg-wrap"><div class="sqs"></div><div class="pcs"></div><svg class="arr" viewBox="0 0 8 8"></svg></div>';
   const el = host.firstChild, sqs = el.querySelector('.sqs'), pcs = el.querySelector('.pcs'), svg = el.querySelector('svg');
@@ -120,7 +155,11 @@ function Board(host, opt = {}) {
   };
   el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
   return {
-    set(o) { Object.assign(st, o); sel = -1; dests = []; draw(); },
+    set(o) {
+      const pp = st.pos, pl = st.last;
+      Object.assign(st, o); sel = -1; dests = []; draw();
+      if (o.pos && o.pos !== pp && st.last && (!pl || pl.from !== st.last.from || pl.to !== st.last.to || o.pos.turn !== (pp && pp.turn)) && host.offsetParent && !opt.silent) moveSound(pp, st.pos, st.last);
+    },
     shapes(sh) { st.shapes = sh; drawSquares(); drawArrows(); },
     get state() { return st; },
     shake() { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); },
@@ -982,3 +1021,4 @@ window.APP.render = render;
 window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); });
 document.addEventListener('DOMContentLoaded', () => { knownBadges = earned(); render(); });
 }
+{ const b = document.getElementById('sndBtn'); if (b) { const upd = () => { const on = window.APP.P.sound !== false; b.textContent = on ? '🔊' : '🔇'; b.classList.toggle('off', !on); b.setAttribute('aria-pressed', String(on)); }; upd(); b.onclick = () => { const P = window.APP.P; P.sound = P.sound === false; window.APP.save(); upd(); }; } }
