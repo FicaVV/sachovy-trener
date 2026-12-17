@@ -20,6 +20,9 @@ document.querySelector('main').appendChild(sec);
 const $ = s => sec.querySelector(s);
 const S = { mode: null, pos: null, start: null, k: -1, done: false, msg: '', cls: '', best: null, busy: false, li: null, sol: 0, fail: false, last: null, shapes: [] };
 const board = A.Board($('#tkBoard'), { id: A.newBoardId(), onMove: m => onMove(m) });
+const say = (t, react) => { if (window.LIVE && window.LIVE.ready()) window.LIVE.event(t, react); };
+(window.TUTORS = window.TUTORS || []).push({ host: sec.querySelector('.side .card'), board: () => board, getCtx: () => ({ pos: S.pos || C.start(), title: 'Taktická úloha' + (S.mode === 'li' ? ' z Lichessu' : ' z vlastní partie žáka'), secret: !S.done && !S.ref,
+  desc: (S.msg || '') + (S.done ? '' : ' Žák hledá nejlepší tah. Neprozrazuj řešení, pomáhej jen otázkami (co hrozí, jaké jsou šachy a braní), dokud o řešení výslovně nepožádá.') }) });
 sec.querySelectorAll('.tabs button').forEach(b => b.onclick = () => setMode(b.dataset.m));
 
 function countToday() {
@@ -147,6 +150,7 @@ async function refute(before, m, r, head) {
   S.shapes = rep ? [{ type: 'arrow', from: rep.m.from, to: rep.m.to, color: 'r' }] : [];
   S.msg = head + ' Soupeř odpoví ' + sans[0] + ' ' + why + '. Hodnocení po tvém tahu: ' + ev + '. Pokračování: ' + sans.join(' ') + '.';
   render();
+  say('Žák v taktické úloze zahrál chybný tah ' + san + '. Stockfish ho vyvrací: ' + sans.join(' ') + ' (hodnocení pro žáka ' + ev + '). Krátce mu vysvětli, proč tah nefunguje, a ukaž vyvrácení na šachovnici (show_on_board). Správné řešení neprozrazuj.', true);
 }
 function refStep() {
   const R = S.ref; if (!R || R.i >= R.moves.length) return;
@@ -159,6 +163,7 @@ function markFail() { if (S.fail) return; S.fail = true; TP().stats.n++; countTo
 function liFinish() {
   S.done = true; const t = TP();
   if (!S.fail) { t.stats.n++; t.stats.ok++; countToday(); submit(true); }
+  say(S.fail ? 'Žák úlohu dořešil.' : 'Žák úlohu vyřešil na první pokus.', false);
   S.cls = S.fail ? '' : 'fb-ok'; S.msg = (S.fail ? 'Dořešeno.' : 'Vyřešeno! 🎯') + ' Témata: ' + S.li.themes.map(x => TNAME[x] || x).join(', ') + '. Rating úlohy ' + S.li.rating + '.';
   A.save(); render();
 }
@@ -192,7 +197,7 @@ function refHtml() {
 function refWire() { const a = $('#tkRetry'); if (a) a.onclick = refBack; const b = $('#tkStep'); if (b) b.onclick = refStep; }
 function render() {
   const t = TP(), stats = t.stats.n ? Math.round(t.stats.ok / t.stats.n * 100) + ' % úspěšnost (' + t.stats.n + ')' : '';
-  board.set({ pos: S.pos || C.start(), orient: S.pos ? (S.mode === 'li' ? S.side : S.start.turn) : 'w', last: S.last, shapes: S.shapes.concat(S.done && S.mode === 'mine' && S.best ? [{ type: 'arrow', from: C.sqIdx(S.best.uci.slice(0, 2)), to: C.sqIdx(S.best.uci.slice(2, 4)), color: 'g' }] : []), interactive: !!S.pos && !S.done && !S.busy });
+  board.set({ pos: S.pos || C.start(), orient: S.pos ? (S.mode === 'li' ? S.side : S.start.turn) : 'w', last: S.last, shapes: S.shapes.concat(S.done && S.mode === 'mine' && S.best ? [{ type: 'arrow', from: C.sqIdx(S.best.uci.slice(0, 2)), to: C.sqIdx(S.best.uci.slice(2, 4)), color: 'g' }] : []), interactive: !!S.pos && !S.done && !S.busy && !S.ref });
   $('#tkTurn').textContent = S.pos ? (S.pos.turn === 'w' ? '○ Bílý' : '● Černý') + ' na tahu' : '';
   $('#tkMeta').textContent = 'Dnes ' + today() + (today() >= 5 ? ' ✓' : '/5');
   const daily = '<p class="small muted">' + (stats ? 'Celkem ' + stats + '. ' : '') + 'Denní dávka v plánu: 5 úloh (asi 15 minut).</p>';

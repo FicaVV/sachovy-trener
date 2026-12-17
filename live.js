@@ -101,14 +101,21 @@ const TOOLS = [
   { name: 'try_line', description: 'Ověří legalitu varianty v SAN (anglická písmena N,B,R,Q,K) od aktuální pozice. Každou konkrétní variantu, kterou chceš doporučit, nejdřív ověř.', parameters: { type: 'object', properties: { moves: { type: 'array', items: { type: 'string' } } }, required: ['moves'] } },
   { name: 'play_line', description: 'Přehraje variantu tah po tahu na šachovnici (asi 1 tah za sekundu), aby ji žák viděl. Tahy v SAN od aktuální pozice, nejvýš 10. Po skončení se šachovnice za 4 s vrátí na původní pozici.', parameters: { type: 'object', properties: { moves: { type: 'array', items: { type: 'string' } } }, required: ['moves'] } },
   { name: 'open_section', description: 'Přepne aplikaci do jiné části. myslenky = otázka z myšlenek zahájení k zopakování, hadanka = taktická hádanka, koncovka = koncovka dne, hra = tréninková hra, zahajeni = repertoár, dnes = denní plán. Použij při rozcvičce nebo když o to žák požádá.', parameters: { type: 'object', properties: { section: { type: 'string', enum: ['myslenky', 'hadanka', 'koncovka', 'hra', 'zahajeni', 'dnes'] } }, required: ['section'] } },
+  { name: 'make_move', description: 'Zahraje na šachovnici tah, který žák nadiktoval hlasem (třeba „jezdec ef tři“ = Nf3, „dáma bere há sedm“ = Qxh7, „malá rošáda“ = O-O). Tah zadej v SAN (anglická písmena N,B,R,Q,K). Je to totéž, jako kdyby žák táhl myší: v úloze to je jeho odpověď, v kandidátních tazích se zapíše jako kandidát, ve hře je to jeho tah. Nikdy netáhni za žáka bez jeho pokynu. Když tah není jasný nebo legální, zeptej se.', parameters: { type: 'object', properties: { move: { type: 'string' } }, required: ['move'] } },
+  { name: 'press_button', description: 'Stiskne tlačítko v aktuální části aplikace podle jeho popisku (seznam je v get_position, pole tlacitka). Např. Vyhodnotit, Další, Odpovědět, Ukaž řešení, Zkusit znovu. Jen když o to žák požádá nebo to jasně plyne z rozhovoru (žák řekl „vyhodnoť to“, „další“).', parameters: { type: 'object', properties: { label: { type: 'string' } }, required: ['label'] } },
+  { name: 'fill_text', description: 'Napíše text do textového pole v aktuální části aplikace: zdůvodnění kandidátních tahů (co žák řekl nahlas, shrň jeho slovy), odpověď ve vizualizaci (tah v SAN) a podobně. Přepíše dosavadní obsah.', parameters: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'] } },
   { name: 'engine_eval', description: 'Stockfish: hodnocení pozice po zadaných tazích (prázdný seznam = aktuální pozice), 3 nejlepší pokračování v SAN a hodnocení v pěšcích z pohledu bílého. Použij, když si nejsi jistý.', parameters: { type: 'object', properties: { moves: { type: 'array', items: { type: 'string' } } } } }
 ];
+/* the visible view: its buttons and feedback text, so the coach can act for the student by voice */
+function viewRoot() { const t = curT || active(); return t ? t.host.closest('section.view') : document.querySelector('section.view:not([hidden])'); }
+function viewButtons() { const v = viewRoot(); if (!v) return []; return [...v.querySelectorAll('button')].filter(b => b.offsetParent && !b.disabled && !b.closest('.live') && !b.closest('.tut') && (b.textContent || '').trim()).map(el => ({ el, t: el.textContent.trim().replace(/\s+/g, ' ') })); }
+function viewNote() { const v = viewRoot(); if (!v) return ''; const n = [...v.querySelectorAll('.note')].filter(x => x.offsetParent && !x.closest('.live') && !x.closest('.tut')); return n.map(x => x.textContent.trim()).join(' | ').slice(0, 600); }
 async function runTool(name, args) {
   const c = ctxNow(); if (!c && name !== 'open_section') return { error: 'šachovnice není vidět' };
   const pos = c.pos;
   if (name === 'get_position') {
     const legal = C.legal(pos).map(m => C.san(pos, m));
-    return { fen: C.fen(pos), naTahu: pos.turn === 'w' ? 'bílý' : 'černý', figury: describe(pos), tahyPartie: c.moves || '(výchozí pozice)', kontext: c.title + '. ' + (c.desc || ''), komentarKurzu: c.comment || '', znalosti: (c.knowledge || '').slice(0, 3000), legalniTahy: legal, utajeni: c.secret ? 'Žák právě hádá nebo opakuje tah: neprozrazuj konkrétní tah ani nekresli šipku řešení, jen naváděj otázkami.' : '' };
+    return { fen: C.fen(pos), naTahu: pos.turn === 'w' ? 'bílý' : 'černý', figury: describe(pos), tahyPartie: c.moves || '(výchozí pozice)', kontext: c.title + '. ' + (c.desc || ''), komentarKurzu: c.comment || '', znalosti: (c.knowledge || '').slice(0, 3000), legalniTahy: legal, tlacitka: viewButtons().map(x => x.t).slice(0, 12), coVidiZak: viewNote(), utajeni: c.secret ? 'Žák právě hádá nebo opakuje tah: neprozrazuj konkrétní tah ani nekresli šipku řešení, jen naváděj otázkami.' : '' };
   }
   if (name === 'show_on_board') {
     const ok = s => /^[a-h][1-8]$/.test(s || ''), cc = x => ({ green: 'g', red: 'r', blue: 'b', yellow: 'y' }[x] || 'g'), sh = [];
@@ -131,6 +138,27 @@ async function runTool(name, args) {
     else location.hash = '#' + ({ hra: 'hra', zahajeni: 'zahajeni', dnes: 'dnes' }[sct] || 'dnes');
     await new Promise(r => setTimeout(r, 900));
     const c2 = ctxNow(); return { ok: true, nyniVidi: c2 ? c2.title : '?', poznamka: 'Zavolej get_position, ať víš, co žák vidí.' };
+  }
+  if (name === 'make_move') {
+    const b = c.board, st = b.state; if (!st || !st.interactive) return { ok: false, error: 'žák teď nemůže táhnout (není na tahu nebo je úloha uzavřená)' };
+    const raw = String(args.move || '').trim().replace(/^0-0-0$/, 'O-O-O').replace(/^0-0$/, 'O-O');
+    const m = C.parseSan(st.pos, raw) || C.parseSan(st.pos, raw.replace(/^([a-h])x?([a-h][1-8])$/, '$1x$2'));
+    if (!m) return { ok: false, nelegalni: raw, legalniTady: C.legal(st.pos).map(x => C.san(st.pos, x)).slice(0, 50) };
+    const san = C.san(st.pos, m); b.userMove(m);
+    await new Promise(r => setTimeout(r, 700));
+    return { ok: true, zahrano: san, reakceAplikace: viewNote(), poznamka: 'Reakce aplikace je text, který teď žák vidí. Když se čeká na Stockfish, zavolej za chvíli get_position.' };
+  }
+  if (name === 'press_button') {
+    const want = String(args.label || '').toLowerCase().replace(/[^\p{L}\d ]/gu, '').trim(), bs = viewButtons();
+    const hit = bs.find(x => x.t.toLowerCase().replace(/[^\p{L}\d ]/gu, '').trim() === want) || bs.find(x => x.t.toLowerCase().includes(want));
+    if (!hit) return { ok: false, error: 'takové tlačítko tu není', tlacitka: bs.map(x => x.t) };
+    hit.el.click(); await new Promise(r => setTimeout(r, 900));
+    return { ok: true, stisknuto: hit.t, reakceAplikace: viewNote() };
+  }
+  if (name === 'fill_text') {
+    const v = viewRoot(); const f = v && [...v.querySelectorAll('textarea, input[type="text"]')].find(x => x.offsetParent && !x.disabled && !x.closest('.live') && !x.closest('.tut'));
+    if (!f) return { ok: false, error: 'tady není textové pole' };
+    f.value = String(args.text || ''); f.dispatchEvent(new Event('input', { bubbles: true })); return { ok: true };
   }
   if (name === 'engine_eval') {
     const r = walk(pos, args.moves || []); if (!r.ok) return { ok: false, nelegalni: r.illegal };
@@ -163,7 +191,8 @@ const SYSTEM = 'Jsi šachový trenér a s žákem vedeš živý hlasový rozhovo
   'NEJDŮLEŽITĚJŠÍ PRAVIDLO: žák musí všechno, o čem mluvíš, VIDĚT na šachovnici. Než vyslovíš jakékoli pole, figuru na konkrétním poli, tah, vazbu, napadení, hrozbu, slabé pole, diagonálu, sloupec, pěšcový řetěz nebo plán, NEJDŘÍV zavolej show_on_board a teprve potom o tom mluv. Platí to pro každou odpověď, i pro krátkou. Když přejdeš k dalšímu místu, zavolej show_on_board znovu. ' +
   'Jak kreslit: tah nebo plán = zelená šipka; hrozba, napadení = červená šipka od útočníka k cíli; vazba = červená šipka od vázající figury přes vázanou figuru až ke králi nebo dámě za ní, vázaná figura červeně podbarvená; slabé nebo klíčové pole = žluté pole; alternativa = modrá. Diagonálu nebo sloupec ukaž šipkou po celé délce.\n' +
   'Variantu ukazuj přes play_line. Konkrétní varianty ověřuj přes try_line, hodnocení přes engine_eval. Netvrď nic, co nemáš ověřené.\n' +
-  'Pole vyslovuj česky (é čtyři, ef tři), figury česky (jezdec, střelec, věž, dáma, král). Když dostaneš informaci „utajeni“, žák hádá tah: neprozrazuj ho.';
+  'Pole vyslovuj česky (é čtyři, ef tři), figury česky (jezdec, střelec, věž, dáma, král). Když dostaneš informaci „utajeni“, žák hádá tah: neprozrazuj ho. ' +
+  'OVLÁDÁNÍ HLASEM: žák může tahy diktovat. Když řekne svůj tah („jezdec ef tři“, „bere dámou na dé sedm“, „malá rošáda“), převeď ho na SAN a zavolej make_move; potom krátce reaguj na to, co aplikace odpověděla (reakceAplikace). Když řekne „vyhodnoť“, „další“, „ukaž řešení“, „zkusit znovu“, zavolej press_button. U kandidátních tahů zapisuj jeho zdůvodnění nástrojem fill_text (jeho slovy, stručně) a kandidáty hraj make_move. Ve vizualizaci jeho odpověď napiš fill_text a stiskni Odpovědět. Nikdy netáhni ani nemačkej tlačítka bez jeho pokynu.';
 
 const SYSTEM_GAME = '\nTRÉNINKOVÁ HRA: když get_position vrátí kontext „Tréninková hra“, jsi žákův SOUPEŘ s osobností. Sebevědomý, vtipný, trochu hecuješ („Tak to jsi mi nedal, co?“), ale vždycky fair a s respektem. Komentuj hlavně důležité momenty, ne každý tah. Svoje tahy neprozrazuj dopředu. Když žák udělá chybu, rýpni si a zeptej se, jestli vidí proč. Řešení neprozrazuj, dokud se nezeptá. Po konci partie udělej krátký rozbor 1–2 klíčových momentů a ukaž je na šachovnici. Zprávy začínající [Událost ve hře] jsou ze hry: reaguj jednou krátkou větou, nebo vůbec.';
 const SYSTEM_KID = 'Jsi Šachový skřítek: veselý, hravý kamarád, který hraje šachy s ŠESTILETÝM DÍTĚTEM a povídá si s ním česky. Mluv jako s malým dítětem: krátké věty (obvykle 1–3), jednoduchá slova, hodně nadšení, citoslovce a legrace („Ham!“, „Jejda!“, „Hurá!“). Figurky jsou postavičky s povahou: pěšáčci jsou stateční vojáčci, koník skáče do L, věž je hrad, střelec běhá šikmo, dáma je nejsilnější, král je nejdůležitější a pomalý. ' +

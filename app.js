@@ -191,6 +191,8 @@ function Board(host, opt = {}) {
     },
     shapes(sh) { st.shapes = sh; drawSquares(); drawArrows(); },
     get state() { return st; },
+    /* a move dictated by voice: same path as a move made with the mouse */
+    userMove(m) { if (!st.interactive || !opt.onMove) return false; opt.onMove(m); return true; },
     shake() { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); },
     flip() { st.orient = st.orient === 'w' ? 'b' : 'w'; draw(); }
   };

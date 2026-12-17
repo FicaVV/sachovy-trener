@@ -56,6 +56,13 @@ main.appendChild(my);
 const $m = s => my.querySelector(s);
 const M = { tab: 'cand', pos: null, cands: [], src: null, result: null, busy: false, vis: null };
 const board = A.Board($m('#myBoard'), { id: A.newBoardId(), onMove: m => myMove(m) });
+/* the voice coach can see and use this board too (dictated candidate moves, reasoning, buttons) */
+(window.TUTORS = window.TUTORS || []).push({ host: my.querySelector('.side .card'), board: () => board, getCtx: () => {
+  if (M.tab === 'cand') return { pos: M.pos || C.start(), title: 'Trénink myšlení: kandidátní tahy', secret: !M.result,
+    desc: 'Žák hledá 2–3 kandidátní tahy (zahraje je na šachovnici, zapíšou se jako šipky) a zdůvodnění (textové pole), pak stiskne Vyhodnotit. Kandidáti zatím: ' + (M.cands.map(m => C.san(M.pos, m)).join(', ') || 'žádní') + '. Zdůvodnění: ' + (M.why || '(zatím nic)') + '.' + (M.result ? ' Vyhodnocení: ' + M.result.text : ' Neprozrazuj nejlepší tah, dokud žák nevyhodnotí; ptej se ho na hrozby soupeře a na jeho plán.') };
+  const v = M.vis; if (!v) return { pos: C.start(), title: 'Trénink myšlení: vizualizace', desc: '' };
+  const g = A.GAMES[v.g]; return { pos: g.main[v.p].pos, title: 'Trénink myšlení: vizualizace', secret: !v.answered, desc: 'Žák si v duchu přehrává tahy ' + v.seq.map(n => A.moveLabel(n)).join(' ') + ' od pozice na šachovnici a má říct, jaký tah v partii následoval. Odpověď se píše do textového pole a potvrzuje tlačítkem Odpovědět.' + (v.msg ? ' Aplikace: ' + v.msg : '') };
+} });
 my.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { M.tab = b.dataset.t; my.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b)); M.tab === 'cand' ? newCand(false) : newVis(); });
 
 function pool() {
@@ -112,6 +119,7 @@ async function evalCand() {
   }
   if (!text) text = evals ? 'Nejlepší tah podle Stockfishe: ' + bestSan + '. Tvoji kandidáti: ' + cands.map((c, i) => c + ' (' + evals[i] + ')').join(', ') + '.' : 'Lektor ani Stockfish teď nejsou dostupné.';
   M.result = { text, evals, best }; M.busy = false;
+  if (window.LIVE && window.LIVE.ready()) window.LIVE.event('Žák vyhodnotil kandidátní tahy: ' + cands.map((c, i) => c + (evals ? ' (' + evals[i] + ')' : '')).join(', ') + '. Jeho zdůvodnění: ' + (M.why || 'žádné') + '. ' + (bestSan ? 'Stockfish: nejlepší ' + bestSan + '.' : '') + ' Probeř s ním hlavně jeho způsob uvažování: co bylo dobré, co přehlédl (hrozby soupeře, kandidáty, které nezvážil) a jednu otázku na příště. Ukazuj na šachovnici.', true);
   A.P.think = (A.P.think || 0) + 1; A.markDaily('think'); A.save();
   renderCand();
 }
