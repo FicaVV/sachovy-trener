@@ -120,7 +120,7 @@ window.LESSON_EXTRA = {
    guess = guess the master's move, rep = spaced review */
 window.PLAN_WHY = {
   own: 'Pozice z tvých partií ukazují přesně ty motivy, které přehlížíš. To je nejrychlejší cesta, jak stejnou chybu neopakovat.',
-  tac: 'Na tvé úrovni se většina partií pořád rozhoduje takticky. Krátká denní dávka buduje rozpoznávání motivů lépe než velká jednou týdně.',
+  tac: 'Na tvé úrovni se většina partií pořád rozhoduje takticky. Krátká denní dávka na téma týdne buduje rozpoznávání motivů lépe než velká jednou týdně. Úlohy jsou z Lichessu a obtížnost se řídí tvým ratingem, když máš uložený klíč.',
   cand: 'Trénuje návyk, který ti nejvíc chybí: najít 3 kandidátní tahy a u každého zkontrolovat šachy, braní a hrozby soupeře. Asi čtvrtina tvých chyb byly tahy králem do šachu nebo vidličky.',
   vis: 'Propočet bez hýbání figurami. Čím dál vidíš v hlavě, tím méně přehlédneš vynucené odpovědi soupeře.',
   lesson: 'Zahájení jako plán, ne varianty. Když víš, kam figury patří, nepotřebuješ si pamatovat tahy a ušetříš čas na hodinách.',
@@ -141,52 +141,52 @@ window.PLAN = {
     { id: 'b1', name: 'Blok 1: Bezpečnost tahu a taktika', goal: 'Méně hrubých chyb. Před každým tahem kontrola šachů, braní a hrozeb soupeře.',
       why: 'Tvoje analýza: 45 hrubých chyb ve 32 partiích, čtvrtina z nich tahy králem do šachu nebo vidličky. Jedna hrubá chyba rozhoduje partii víc než deset přesných tahů v zahájení. Proto je tohle první.',
       weeks: [
-        { id: 'w1', title: 'Kontrola před tahem: šachy, braní, hrozby', rule: 'Než táhneš, zeptej se: jaké šachy, braní a hrozby bude mít soupeř po mém tahu?', lesson: 'w1d1',
+        { id: 'w1', angle: 'hangingPiece', title: 'Kontrola před tahem: šachy, braní, hrozby', rule: 'Než táhneš, zeptej se: jaké šachy, braní a hrozby bude mít soupeř po mém tahu?', lesson: 'w1d1',
           games: 'Tempo 15+10. Pravidlo času: ve 20. tahu ti musí zbývat aspoň 8 minut. Každý tah králem zkontroluj dvakrát.',
           days: [D({ k: 'own' }, { k: 'cand' }, { k: 'turn' }), D({ k: 'tac' }, { k: 'lesson' }, { k: 'play' }), D({ k: 'own' }, { k: 'cand' }, { k: 'turn' }), D({ k: 'tac' }, { k: 'vis' }, { k: 'conv' }), D({ k: 'own' }, { k: 'cand' }, { k: 'turn' })] },
-        { id: 'w2', title: 'Král v bezpečí: tahy králem a vidličky', rule: 'Před každým tahem králem projdi všechny šachy a skoky jezdcem, které tím soupeři umožníš.', lesson: 'w1d2',
+        { id: 'w2', angle: 'fork', title: 'Král v bezpečí: tahy králem a vidličky', rule: 'Před každým tahem králem projdi všechny šachy a skoky jezdcem, které tím soupeři umožníš.', lesson: 'w1d2',
           games: 'Tempo 15+10. Po každé partii si najdi všechny své tahy králem a zkontroluj, jestli nevedly do šachu nebo vidličky.',
           days: [D({ k: 'own' }, { k: 'cand' }, { k: 'turn' }), D({ k: 'tac' }, { k: 'lesson' }, { k: 'play' }), D({ k: 'own' }, { k: 'vis' }, { k: 'conv' }), D({ k: 'tac' }, { k: 'cand' }, { k: 'turn' }), D({ k: 'own' }, { k: 'cand' }, { k: 'start', id: 'p-king' })] },
-        { id: 'w3', title: 'Vynucené odpovědi a mezitahy', rule: 'Když může soupeř dát šach nebo brát s tempem, počítej s tím jako s první odpovědí, ne až s poslední.', lesson: 'w1d3',
+        { id: 'w3', angle: 'intermezzo', title: 'Vynucené odpovědi a mezitahy', rule: 'Když může soupeř dát šach nebo brát s tempem, počítej s tím jako s první odpovědí, ne až s poslední.', lesson: 'w1d3',
           games: 'Tempo 15+10. Před každým braním se zeptej: musím brát hned, nebo má soupeř mezitah?',
           days: [D({ k: 'own' }, { k: 'vis' }, { k: 'turn' }), D({ k: 'tac' }, { k: 'lesson' }, { k: 'play' }), D({ k: 'own' }, { k: 'cand' }, { k: 'conv' }), D({ k: 'tac' }, { k: 'vis' }, { k: 'turn' }), D({ k: 'own' }, { k: 'cand' }, { k: 'turn' })] }
       ] },
     { id: 'b2', name: 'Blok 2: Proměna výhody a koncovky', goal: 'Dotahovat vyhrané pozice a znát praktické koncovky.',
       why: 'Ve 4 partiích jsi měl 70 až 94 % na výhru a nevyhrál. To jsou nejlevnější body, protože už je máš na šachovnici. Koncovky k tomu patří: většina proměn výhody končí v koncovce.',
       weeks: [
-        { id: 'w4', title: 'Od výhody k výhře', rule: 'Při výhodě: vyměňuj figury, ne pěšce. Nejdřív zastav protihru, až potom útoč.', lesson: 'w1d4',
+        { id: 'w4', angle: 'advantage', title: 'Od výhody k výhře', rule: 'Při výhodě: vyměňuj figury, ne pěšce. Nejdřív zastav protihru, až potom útoč.', lesson: 'w1d4',
           games: 'Tempo 15+10. Když získáš výhodu, zpomal: na dalších 5 tahů si vyhraď aspoň 3 minuty a hledej soupeřovu protihru.',
           days: [D({ k: 'tac' }, { k: 'end', id: 'e-capa' }, { k: 'conv' }), D({ k: 'own' }, { k: 'lesson' }, { k: 'play' }), D({ k: 'tac' }, { k: 'guess' }, { k: 'conv' }), D({ k: 'own' }, { k: 'end', id: 'e-qp' }, { k: 'start', id: 'g-lb' }), D({ k: 'tac' }, { k: 'cand' }, { k: 'conv' })] },
-        { id: 'w5', title: 'Věžovky z praxe', rule: 'Věž patří za volného pěšce. Aktivní věž má větší cenu než pěšec.', lesson: 'w2d1',
+        { id: 'w5', angle: 'rookEndgame', title: 'Věžovky z praxe', rule: 'Věž patří za volného pěšce. Aktivní věž má větší cenu než pěšec.', lesson: 'w2d1',
           games: 'Tempo 15+10. Když partie dojde do věžovky, zapiš si po partii, kde stála tvoje věž a kde soupeřova.',
           days: [D({ k: 'tac' }, { k: 'end', id: 'e-luc' }, { k: 'start', id: 'p-rr' }), D({ k: 'own' }, { k: 'lesson' }, { k: 'play' }), D({ k: 'tac' }, { k: 'end', id: 'e-phil' }, { k: 'start', id: 'p-def' }), D({ k: 'own' }, { k: 'end', id: 'e-6th' }, { k: 'start', id: 'g-ct' }), D({ k: 'tac' }, { k: 'vis' }, { k: 'conv' })] },
-        { id: 'w6', title: 'Aktivní král a lehké figury', rule: 'V koncovce je král útočná figura. Po výměně dam je první tah často králem do středu.', lesson: 'w2d2',
+        { id: 'w6', angle: 'endgame', title: 'Aktivní král a lehké figury', rule: 'V koncovce je král útočná figura. Po výměně dam je první tah často králem do středu.', lesson: 'w2d2',
           games: 'Tempo 15+10. Po výměně dam se vždy zeptej: kde je můj král za 3 tahy?',
           days: [D({ k: 'tac' }, { k: 'end', id: 'e-tempo' }, { k: 'start', id: 'p-king' }), D({ k: 'own' }, { k: 'lesson' }, { k: 'play' }), D({ k: 'tac' }, { k: 'end', id: 'e-reti' }, { k: 'start', id: 'p-nb' }), D({ k: 'own' }, { k: 'end', id: 'e-sq' }, { k: 'start', id: 'p-bb' }), D({ k: 'tac' }, { k: 'guess' }, { k: 'start', id: 'p-out' })] }
       ] },
     { id: 'b3', name: 'Blok 3: Plány ve střední hře', goal: 'Vědět, co hrát, když na šachovnici není taktika: plán podle struktury pěšců.',
       why: 'Když nevíš, co dělat, spotřebuješ čas a sáhneš po náhodném tahu. Plán podle struktury šetří hodiny i chyby. Proto přichází až po bezpečnosti a technice: staví na nich.',
       weeks: [
-        { id: 'w7', title: 'Struktury tvého repertoáru', rule: 'Než začneš počítat, pojmenuj strukturu pěšců a její typický plán.', lesson: 'w2d3',
+        { id: 'w7', angle: 'middlegame', title: 'Struktury tvého repertoáru', rule: 'Než začneš počítat, pojmenuj strukturu pěšců a její typický plán.', lesson: 'w2d3',
           games: 'Tempo 15+10, ideálně se svým repertoárem. Po partii si napiš jednou větou, jaký plán jsi hrál.',
           days: [D({ k: 'tac' }, { k: 'guess' }, { k: 'start', id: 'french' }), D({ k: 'own' }, { k: 'lesson' }, { k: 'play' }), D({ k: 'tac' }, { k: 'guess' }, { k: 'start', id: 'slav' }), D({ k: 'own' }, { k: 'cand' }, { k: 'start', id: 'italian' }), D({ k: 'tac' }, { k: 'guess' }, { k: 'turn' })] },
-        { id: 'w8', title: 'Slabá pole a špatné figury', rule: 'Najdi svou nejhorší figuru a zlepši ji. Najdi soupeřovo slabé pole a obsaď ho.', lesson: 'w2d4',
+        { id: 'w8', angle: 'quietMove', title: 'Slabá pole a špatné figury', rule: 'Najdi svou nejhorší figuru a zlepši ji. Najdi soupeřovo slabé pole a obsaď ho.', lesson: 'w2d4',
           games: 'Tempo 15+10. Když nevíš co hrát, zlepši nejhorší figuru.',
           days: [D({ k: 'tac' }, { k: 'guess' }, { k: 'start', id: 'iqp' }), D({ k: 'own' }, { k: 'lesson' }, { k: 'play' }), D({ k: 'tac' }, { k: 'guess' }, { k: 'start', id: 'g-lc' }), D({ k: 'own' }, { k: 'cand' }, { k: 'conv' }), D({ k: 'tac' }, { k: 'guess' }, { k: 'turn' })] },
-        { id: 'w9', title: 'Útok na krále a opačné rošády', rule: 'Při opačných rošádách počítej tempa. Obranný tah skoro vždy přichází pozdě.', lesson: 'w3d1',
+        { id: 'w9', angle: 'kingsideAttack', title: 'Útok na krále a opačné rošády', rule: 'Při opačných rošádách počítej tempa. Obranný tah skoro vždy přichází pozdě.', lesson: 'w3d1',
           games: 'Tempo 15+10. U útoku na krále si před obětí spočítej, kolik figur útočí a kolik brání.',
           days: [D({ k: 'tac' }, { k: 'vis' }, { k: 'turn' }), D({ k: 'own' }, { k: 'lesson' }, { k: 'play' }), D({ k: 'tac' }, { k: 'guess' }, { k: 'start', id: 'scotch' }), D({ k: 'own' }, { k: 'cand' }, { k: 'conv' }), D({ k: 'tac' }, { k: 'vis' }, { k: 'turn' })] }
       ] },
     { id: 'b4', name: 'Blok 4: Propočet, obrana a čas', goal: 'Počítat přesněji, bránit se houževnatě a hospodařit s časem.',
       why: 'Ve 14 z 32 partií jsi spadl pod minutu a 13 chyb padlo právě tam. Propočet a rychlejší rozhodování zmenší časovou tíseň. Obrana horších pozic zachrání body, které se dnes ztrácí bez boje.',
       weeks: [
-        { id: 'w10', title: 'Propočet: kandidáti a hloubka', rule: 'V ostré pozici najdi 3 kandidáty a každý dopočítej do klidné pozice. Pak se rozhodni a už nepřepočítávej.', lesson: 'w3d2',
+        { id: 'w10', angle: 'long', title: 'Propočet: kandidáti a hloubka', rule: 'V ostré pozici najdi 3 kandidáty a každý dopočítej do klidné pozice. Pak se rozhodni a už nepřepočítávej.', lesson: 'w3d2',
           games: 'Tempo 15+10. Na ostré pozice si vyhraď čas, v klidných hraj rychleji.',
           days: [D({ k: 'own' }, { k: 'vis' }, { k: 'turn' }), D({ k: 'tac' }, { k: 'lesson' }, { k: 'play' }), D({ k: 'own' }, { k: 'cand' }, { k: 'turn' }), D({ k: 'tac' }, { k: 'vis' }, { k: 'conv' }), D({ k: 'own' }, { k: 'cand' }, { k: 'turn' })] },
-        { id: 'w11', title: 'Obrana horších pozic', rule: 'V horší pozici hledej aktivitu a komplikace. Pasivní obrana prohrává pomalu, ale jistě.', lesson: 'w3d3',
+        { id: 'w11', angle: 'defensiveMove', title: 'Obrana horších pozic', rule: 'V horší pozici hledej aktivitu a komplikace. Pasivní obrana prohrává pomalu, ale jistě.', lesson: 'w3d3',
           games: 'Tempo 15+10. Nevzdávej se: v horší pozici hledej tah, který soupeři dá nejvíc práce.',
           days: [D({ k: 'tac' }, { k: 'end', id: 'e-def' }, { k: 'start', id: 'p-def' }), D({ k: 'own' }, { k: 'lesson' }, { k: 'play' }), D({ k: 'tac' }, { k: 'end', id: 'e-phil' }, { k: 'start', id: 'philidor' }), D({ k: 'own' }, { k: 'cand' }, { k: 'turn' }), D({ k: 'tac' }, { k: 'vis' }, { k: 'turn' })] },
-        { id: 'w12', title: 'Turnajový týden a závěrečný test', rule: 'Hraj jako na turnaji: hlídej čas, kontroluj tahy, po partii udělej rozbor.', lesson: 'w3d4',
+        { id: 'w12', angle: 'mix', title: 'Turnajový týden a závěrečný test', rule: 'Hraj jako na turnaji: hlídej čas, kontroluj tahy, po partii udělej rozbor.', lesson: 'w3d4',
           games: 'Tempo 15+10, tentokrát 4 partie. Porovnej výsledky a počet chyb s tím, jak jsi hrál před plánem.',
           days: [D({ k: 'own' }, { k: 'cand' }, { k: 'conv' }), D({ k: 'tac' }, { k: 'lesson' }, { k: 'play' }), D({ k: 'own' }, { k: 'vis' }, { k: 'turn' }), D({ k: 'tac' }, { k: 'guess' }, { k: 'conv' }), D({ k: 'own' }, { k: 'cand' }, { k: 'turn' })] }
       ] }
@@ -197,8 +197,9 @@ window.PLAN = {
 {
 const A = window.APP, C = A.C, esc = A.esc, V = window.APPVIEWS;
 const WEEKS = []; window.PLAN.blocks.forEach(b => b.weeks.forEach(w => WEEKS.push(Object.assign({ block: b }, w))));
+const ANG = { mix: 'mix témat', hangingPiece: 'visící figury', fork: 'vidličky', intermezzo: 'mezitahy', advantage: 'proměna výhody', rookEndgame: 'věžové koncovky', endgame: 'koncovky', middlegame: 'střední hra', quietMove: 'tiché tahy', kingsideAttack: 'útok na krále', long: 'dlouhé kombinace', defensiveMove: 'obranné tahy' };
 const KIND = {
-  own: { name: 'Taktika z tvých partií', min: 15, flag: 'pz' }, tac: { name: 'Taktika: kombinace mistrů', min: 15, flag: 'pz' },
+  own: { name: 'Taktika z tvých partií (5 úloh)', min: 15, flag: 'pz' }, tac: { name: 'Taktika z Lichessu na téma týdne (5 úloh)', min: 15, flag: 'pz' },
   cand: { name: 'Kandidátní tahy a kontrola', min: 10, flag: 'think' }, vis: { name: 'Propočet v hlavě', min: 10, flag: 'think' },
   lesson: { name: 'Lekce zahájení', min: 10 }, end: { name: 'Koncovka', min: 10, flag: 'end' }, guess: { name: 'Hádej tah mistra', min: 10, flag: 'guess' },
   play: { name: 'Dohrávka pozice z lekce', min: 10 }, start: { name: 'Dohrávka typické pozice', min: 10 }, conv: { name: 'Dotáhni svou vyhranou pozici', min: 10 }, turn: { name: 'Dohraj svou prohru', min: 10 },
@@ -227,7 +228,8 @@ function label(t, w) {
   if (t.k === 'lesson') { const L = window.LESSONS[WEEKS[w].lesson]; return 'Lekce zahájení: ' + (L ? L.title : ''); }
   if (t.k === 'play') { const x = (window.LESSON_EXTRA[WEEKS[w].lesson] || {}).practice; return 'Dohrávka z lekce' + (x ? ': ' + x.text : ''); }
   if (t.k === 'start') { const s = V.hra && V.hra.startInfo ? V.hra.startInfo(t.id) : null; return 'Dohrávka: ' + (s ? s.name : t.id); }
-  if (t.k === 'own' && !(A.P.profile && A.P.profile.puzzles && A.P.profile.puzzles.length)) return 'Taktika (kombinace mistrů, dokud nestáhneš partie v Profilu)';
+  if (t.k === 'own' && !(V.taktika && V.taktika.unsolved())) return 'Taktika z Lichessu na téma týdne (5 úloh; tvoje vlastní jsou vyřešené nebo ještě nestažené)';
+  if (t.k === 'tac' && WEEKS[w].angle) return 'Taktika z Lichessu: ' + (ANG[WEEKS[w].angle] || WEEKS[w].angle) + ' (5 úloh)';
   return KIND[t.k].name;
 }
 function launch(w, d, i) {
@@ -237,8 +239,8 @@ function launch(w, d, i) {
   const hasOwn = A.P.profile && A.P.profile.puzzles && A.P.profile.puzzles.length;
   const play = st => V.hra.startCustom(Object.assign({ level: 'a1900' }, st, { onDone: r => setDone(w, d, i) }));
   switch (t.k) {
-    case 'own': if (hasOwn) V.profil.openPuzzles(); else location.hash = '#hadanky'; break;
-    case 'tac': location.hash = '#hadanky'; break;
+    case 'own': V.taktika.open(hasOwn && V.taktika.unsolved() ? 'mine' : 'li'); break;
+    case 'tac': V.taktika.open('li'); break;
     case 'cand': case 'vis': location.hash = '#mysleni'; setTimeout(() => { const b = document.querySelector('#v-mysleni .tabs [data-t="' + t.k + '"]'); if (b) b.click(); }, 120); break;
     case 'lesson': if (!V.zahajeni.openLesson(L, done)) A.toast('Lekci se nepodařilo otevřít.'); break;
     case 'end': { const k = (window.ENDGAMES || []).findIndex(x => x.id === t.id); V.koncovky.open(Math.max(0, k)); break; }

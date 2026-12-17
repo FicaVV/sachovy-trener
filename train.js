@@ -32,7 +32,7 @@ function renderDnes() {
   const tasks = [
     ['rep', 'Repertoár', due || idd ? [due ? due + ' větví' : '', idd ? idd + ' myšlenek' : ''].filter(Boolean).join(' a ') + ' na řadě k opakování.' : 'Nic není na řadě. Projdi Myšlenky nového zahájení nebo se nauč novou větev.', 'Začít', () => idd && !due ? V.zahajeni.startIdeas() : due ? V.zahajeni.startDue() : (location.hash = '#zahajeni')],
     ['end', 'Koncovka dne', E.length ? (ek < 0 ? 'Všechny zvládnuté, zopakuj si libovolnou.' : E[ek].title) : '', 'Hrát', () => V.koncovky.open(ek < 0 ? 0 : ek)],
-    ['pz', 'Hádanka', myPz ? 'Pozice z tvé vlastní partie, kde jsi chyboval.' : 'Kombinace z partií mistrů.', 'Řešit', () => myPz ? V.profil.openPuzzles() : (location.hash = '#hadanky')],
+    ['pz', 'Hádanka', myPz && V.taktika && V.taktika.unsolved() ? 'Pozice z tvé vlastní partie, kde jsi chyboval.' : 'Úloha z Lichessu na téma týdne.', 'Řešit', () => V.taktika.open(myPz && V.taktika.unsolved() ? 'mine' : 'li')],
     ['guess', 'Hádej tah mistra', A.GAMES[gi].meta.short + ' (' + A.GAMES[gi].meta.year + ')', 'Hrát', () => A.openGame(gi, 'guess')],
     ['think', 'Trénink myšlení', 'Kandidátní tahy nebo vizualizace.', 'Cvičit', () => { location.hash = '#mysleni'; }]
   ];

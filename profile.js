@@ -162,8 +162,7 @@ sec.innerHTML = '<div class="card pane"><h2>Můj profil</h2><p class="muted" id=
   '<div class="card pane" style="margin-top:16px"><h3>Co říká lektor</h3><p class="small muted">Shrnutí tvého profilu a doporučení, na co se zaměřit (jeden dotaz na Clauda).</p><button class="btn" id="prAsk">Rozebrat můj profil</button><div id="prAns" class="note" style="white-space:pre-wrap;margin-top:10px" hidden></div></div>' +
   '<div class="card pane" style="margin-top:16px"><h3>Repertoár v praxi</h3><div id="repRep"></div></div>' +
   '<div class="prg" style="margin-top:16px"><div class="card pane"><h3>Za bílé</h3><div id="opW"></div></div><div class="card pane"><h3>Za černé</h3><div id="opB"></div></div></div>' +
-  '<div class="card pane" style="margin-top:16px"><h3>Vývoj</h3><div id="prHist"></div></div>' +
-  '<div class="gv" style="margin-top:16px"><div><div class="pl"><span id="mpTurn"></span><span class="res" id="mpMeta"></span></div><div id="mpBoard"></div></div><div class="side"><div class="card pane" id="mpPane"></div></div></div>';
+  '<div class="card pane" style="margin-top:16px"><h3>Vývoj</h3><div id="prHist"></div></div>';
 document.querySelector('main').appendChild(sec);
 const $ = s => sec.querySelector(s);
 const st = document.createElement('style');
@@ -214,7 +213,6 @@ function render() {
   $('#prSyncInfo').textContent = A.P.lichessSync ? 'Naposledy staženo ' + new Date(A.P.lichessSync).toLocaleString('cs-CZ') + '.' : '';
   const hs = pr ? pr.history || [] : [];
   $('#prHist').innerHTML = hs.length ? '<div class="hrow muted small"><span>Import</span><span>Zahájení · Střed · Koncovka · Taktika · Čas</span></div>' + hs.slice().reverse().map(x => '<div class="hrow"><span>' + esc(x.date) + '</span><span>' + ['opening', 'middle', 'endgame', 'tactics', 'time'].map(k => x.scores[k] == null ? '–' : x.scores[k]).join(' · ') + ' <span class="muted">(' + x.games + ' partií)</span></span></div>').join('') : '<p class="muted small">Každý import se tu zapíše, abys viděl, jak se zlepšuješ.</p>';
-  renderMP();
 }
 function repHtml(rep) {
   if (!rep) return '<p class="muted small">Po stažení partií tu uvidíš, jak se ti daří v jednotlivých zahájeních repertoáru, kde jsi z něj odbočil a čím tě soupeři překvapují.</p>';
@@ -247,8 +245,8 @@ async function run(text) {
   const old = A.P.profile, hist = (old && old.history) || [];
   r.imported = A.todayKey(); r.history = hist.concat([{ date: r.imported, scores: r.scores, games: r.games }]).slice(-24); r.solved = (old && old.solved) || {};
   A.P.profile = r; A.save();
-  $('#prProg').textContent = 'Hotovo: ' + r.games + ' partií, ' + r.analysed + ' s analýzou, ' + r.puzzles.length + ' hádanek z tvých chyb.';
-  MP.k = 0; render(); A.toast('Profil aktualizován');
+  $('#prProg').textContent = 'Hotovo: ' + r.games + ' partií, ' + r.analysed + ' s analýzou, ' + r.puzzles.length + ' úloh z tvých chyb (najdeš je v záložce Taktika).';
+  render(); A.toast('Profil aktualizován');
 }
 $('#prFile').onchange = e => { const f = e.target.files[0]; if (!f) return; const fr = new FileReader(); fr.onload = () => run(String(fr.result)); fr.readAsText(f); };
 $('#prSync').onclick = () => lichessSync(false);
@@ -275,54 +273,8 @@ $('#prAsk').onclick = async () => {
   } catch (e) {}
 })();
 
-/* puzzles from own mistakes */
-const MP = { k: 0, pos: null, best: null, done: false, msg: '', cls: '', busy: false };
-const mpBoard = A.Board($('#mpBoard'), { id: A.newBoardId(), onMove: m => mpMove(m) });
-async function loadMP(k) {
-  const pr = A.P.profile; if (!pr || !pr.puzzles.length) return;
-  MP.k = (k + pr.puzzles.length) % pr.puzzles.length; const p = pr.puzzles[MP.k];
-  MP.pos = C.fromFen(p.fen); MP.done = false; MP.best = null; MP.cls = '';
-  MP.msg = 'Pozice z tvé partie (' + (p.date || '?') + ', ' + p.opening + '). V partii jsi zahrál ' + p.played + ' a hodnocení kleslo z ' + (p.before / 100).toFixed(1) + ' na ' + (p.after / 100).toFixed(1) + '. Najdi lepší tah.';
-  renderMP();
-  window.Engine.boot();
-  const r = await window.Engine.analyse(MP.pos, { depth: 15 });
-  if (window.Engine.status.kind === 'stockfish' && r.lines.length) { MP.best = { uci: r.lines[0].pv[0], score: r.lines[0].score, pv: r.lines[0].pv }; }
-  renderMP();
-}
-async function mpMove(m) {
-  if (MP.done || MP.busy) return;
-  const pr = A.P.profile, p = pr.puzzles[MP.k], san = C.san(MP.pos, m);
-  if (san.replace(/[+#]/g, '') === p.played.replace(/[+#]/g, '')) { mpBoard.shake(); MP.cls = 'fb-no'; MP.msg = 'Tohle je tah z partie, který byl chybou. Hledej jiný.'; return renderMP(); }
-  if (!MP.best) { MP.cls = ''; MP.msg = 'Bez Stockfishe nemůžu tah ověřit. Zeptej se lektora nebo zkontroluj pozici na Lichessu.'; return renderMP(); }
-  MP.busy = true; MP.msg = 'Ověřuji…'; renderMP();
-  const r = await window.Engine.analyse(C.apply(MP.pos, m), { depth: 13 });
-  MP.busy = false;
-  const mine = r.terminal === 'mate' ? 100000 : r.terminal === 'stalemate' ? 0 : -(r.lines[0] ? r.lines[0].score : 0);
-  const bestSan = C.san(MP.pos, C.fromUci(MP.pos, MP.best.uci));
-  if (C.toUci(m) === MP.best.uci || MP.best.score - mine <= 50) {
-    MP.done = true; MP.cls = 'fb-ok'; MP.msg = 'Správně! ' + (C.toUci(m) === MP.best.uci ? '' : 'Stockfish preferuje ' + bestSan + ', ale tvůj tah je téměř stejně dobrý.');
-    pr.solved = pr.solved || {}; pr.solved[p.fen] = true; A.markDaily('pz'); A.save();
-  } else {
-    mpBoard.shake(); MP.cls = 'fb-no'; MP.msg = 'Tah ' + san + ' je slabší o ' + ((MP.best.score - mine) / 100).toFixed(1) + ' pěšce. Zkus to znovu nebo zobraz řešení.';
-  }
-  renderMP();
-}
-function renderMP() {
-  const pr = A.P.profile;
-  if (!pr || !pr.puzzles || !pr.puzzles.length) { $('#mpPane').innerHTML = '<h3>Hádanky z tvých chyb</h3><p class="muted">Po nahrání partií s počítačovou analýzou tu najdeš pozice, kde jsi udělal hrubou chybu, a budeš hledat lepší tah.</p>'; mpBoard.set({ pos: C.start(), orient: 'w', last: null, shapes: [], interactive: false }); $('#mpTurn').textContent = ''; $('#mpMeta').textContent = ''; return; }
-  if (!MP.pos) return loadMP(0);
-  const p = pr.puzzles[MP.k], solved = Object.keys(pr.solved || {}).length;
-  mpBoard.set({ pos: MP.pos, orient: MP.pos.turn, last: null, shapes: MP.done && MP.best ? [{ type: 'arrow', from: C.sqIdx(MP.best.uci.slice(0, 2)), to: C.sqIdx(MP.best.uci.slice(2, 4)), color: 'g' }] : [], interactive: !MP.done });
-  $('#mpTurn').textContent = (MP.pos.turn === 'w' ? '○ Bílý' : '● Černý') + ' na tahu (ty)';
-  $('#mpMeta').textContent = (MP.k + 1) + ' / ' + pr.puzzles.length;
-  $('#mpPane').innerHTML = '<h3>Hádanky z tvých chyb</h3><p class="note ' + MP.cls + '" style="font-weight:400">' + esc(MP.msg) + '</p>' +
-    '<p class="small muted">' + (window.Engine.status.kind === 'stockfish' ? (MP.best ? 'Stockfish připraven.' : 'Stockfish počítá…') : 'Stockfish se nenačetl, tahy nejde ověřit.') + ' Vyřešeno ' + solved + '.</p>' +
-    '<div class="row"><button class="btn" id="mpShow"' + (MP.best ? '' : ' disabled') + '>Ukaž řešení</button><button class="btn pri" id="mpNext">Další</button>' + (p.url ? '<a class="btn" href="' + esc(p.url + '#' + p.ply) + '">Partie na Lichessu</a>' : '') + '</div>';
-  $('#mpShow').onclick = () => { if (!MP.best) return; MP.done = true; MP.cls = ''; const sans = []; let q = MP.pos; for (const u of MP.best.pv.slice(0, 5)) { const m = C.fromUci(q, u); if (!m) break; sans.push(C.san(q, m)); q = C.apply(q, m); } MP.msg = 'Stockfish: ' + sans.join(' '); renderMP(); };
-  $('#mpNext').onclick = () => loadMP(MP.k + 1);
-}
 /* daily automatic refresh */
 window.LICHESS_SYNC = lichessSync;
 setTimeout(() => { if (A.P.user && (!A.P.lichessSync || Date.now() - A.P.lichessSync > 20 * 3600 * 1000)) lichessSync(true); }, 4000);
-window.APPVIEWS.profil = { render, openPuzzles: () => { location.hash = '#profil'; setTimeout(() => sec.querySelector('#mpBoard').scrollIntoView({ behavior: 'smooth' }), 80); } };
+window.APPVIEWS.profil = { render, openPuzzles: () => window.APPVIEWS.taktika.open('mine') };
 }
