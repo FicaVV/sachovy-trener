@@ -143,7 +143,7 @@ function renderList() {
   $('#oSub').textContent = 'Za černé hraješ francouzskou a slovanskou obranu. Každé zahájení je strom: tvoje tahy jsou pevné, soupeřovy se větví.';
   const grp = g => '<h3 style="margin-top:16px">' + esc(g.name) + '</h3>' + OPS.filter(o => o.group === g.id).map(opRow).join('');
   $('#oPane').innerHTML = '<div class="row" style="margin-bottom:6px"><button class="btn pri" id="oDue"' + (due.length ? '' : ' disabled') + '>Opakovat, co je na řadě (' + due.length + ')</button>' +
-    (nw.length ? '<button class="btn" id="oNew">Naučit novou větev</button>' : '') + '</div>' +
+    (nw.length ? '<button class="btn" id="oNew">Naučit novou větev</button>' : '') + '<a class="btn" href="#stromy">🗺 Mapy všech stromů</a></div>' +
     '<p class="small muted" style="margin:6px 0 0">' + ACTIVE.length + ' větví celkem, ' + ACTIVE.filter(learned).length + ' rozpracovaných, ' + ACTIVE.filter(id => (card(id) || {}).box >= 3).length + ' zvládnutých. Novou větev si nejdřív projdi, pak se zařadí do opakování.</p>' +
     R.groups.map(grp).join('') +
     '<details style="margin-top:18px"><summary class="small muted" style="cursor:pointer;min-height:32px">' + esc(ARCH.name) + '</summary>' + opRow(ARCH) + '</details>';
@@ -263,28 +263,27 @@ function optionsHtml(o, n) {
   }).join('') + '</div>';
 }
 /* ---------- visual map: the tree squeezed into segments (runs without a choice), drawn left to right ---------- */
-function mapHtml(o, n) {
-  const onPath = new Set(pathOf(n)); onPath.add(o.root);
+function mapCore(o, n, full) {
+  const onPath = new Set(n ? pathOf(n) : []); onPath.add(o.root);
   const build = (first, depth) => {
     const nodes = [first]; let x = first;
     while (x.children.length === 1) { x = x.children[0]; nodes.push(x); }
     const seg = { nodes, first, last: x, depth, kids: [], hidden: 0 };
-    seg.cur = nodes.includes(n) || (n === o.root && first.parent === o.root);
-    seg.hit = seg.cur || nodes.some(y => onPath.has(y));
-    if (x.children.length) { if (seg.hit) seg.kids = x.children.map(c => build(c, depth + 1)); else seg.hidden = x.children.length; }
+    seg.cur = !!n && (nodes.includes(n) || (n === o.root && first.parent === o.root));
+    seg.hit = seg.cur || (!!n && nodes.some(y => onPath.has(y)));
+    if (x.children.length) { if (full || seg.hit) seg.kids = x.children.map(c => build(c, depth + 1)); else seg.hidden = x.children.length; }
     return seg;
   };
   const tops = o.root.children.map(c => build(c, 0));
-  // layout
-  const narrow = innerWidth < 600, BW = narrow ? 128 : 150, BH = 58, GX = narrow ? 22 : 30, GY = 8;
+  const narrow = innerWidth < 600, BW = full ? (narrow ? 150 : 200) : narrow ? 128 : 150, BH = full ? 86 : 58, GX = narrow ? 22 : full ? 40 : 30, GY = full ? 12 : 8;
   let row = 0, maxD = 0; const all = [];
-  const lay = (sg) => {
+  const lay = sg => {
     all.push(sg); maxD = Math.max(maxD, sg.depth);
     if (!sg.kids.length) { sg.y = row++; return sg.y; }
     const ys = sg.kids.map(lay); sg.y = (ys[0] + ys[ys.length - 1]) / 2; return sg.y;
   };
   tops.forEach(lay);
-  const W = (maxD + 1) * (BW + GX), H = row * (BH + GY);
+  const W = (maxD + 1) * (BW + GX) - GX, H = row * (BH + GY) - GY;
   const X = sg => sg.depth * (BW + GX), Y = sg => sg.y * (BH + GY);
   let lines = '', boxes = '';
   all.forEach(sg => sg.kids.forEach(k => {
@@ -296,16 +295,62 @@ function mapHtml(o, n) {
     const cls = ['mpb'];
     if (sg.cur) cls.push('cur'); else if (sg.hit) cls.push('path');
     if (st.n && st.known === st.n) cls.push('ok'); else if (st.due) cls.push('due');
-    const mv = sg.nodes.map((x, i) => '<span data-go="' + idOf(x) + '"' + (x === n ? ' class="me"' : '') + '>' + esc(fig(i === 0 || x.ply % 2 ? label(x.ply, x.san) : x.san)) + '</span>').join(' ');
-    const tip = (nm ? nm + ': ' : '') + sg.nodes.map(x => label(x.ply, x.san)).join(' ');
-    boxes += '<div role="button" class="' + cls.join(' ') + '" data-go="' + idOf(sg.first) + '" title="' + esc(tip) + '" style="left:' + X(sg) + 'px;top:' + Y(sg) + 'px;width:' + BW + 'px;height:' + BH + 'px">' +
+    const mv = sg.nodes.map((x, i) => '<span data-go="' + idOf(x) + '"' + (x === n ? ' class="me"' : '') + (((x.ply % 2 === 1) === (o.side === 'w')) ? ' data-my="1"' : '') + '>' + esc(fig(i === 0 || x.ply % 2 ? label(x.ply, x.san) : x.san)) + '</span>').join(' ');
+    boxes += '<div role="button" class="' + cls.join(' ') + '" data-go="' + idOf(sg.first) + '" style="left:' + X(sg) + 'px;top:' + Y(sg) + 'px;width:' + BW + 'px;height:' + BH + 'px">' +
       (nm ? '<u>' + esc(nm) + '</u>' : '') + '<s>' + mv + '</s>' +
       (sg.hidden ? '<em>+' + sg.hidden + '</em>' : '') + (st.n ? '<q style="width:' + Math.round(100 * st.known / st.n) + '%"></q>' : '') + '</div>';
   });
-  if (all.length < 2) return '';
-  return '<details class="mp"' + (A.P.mapOff ? '' : ' open') + ' id="oMap"><summary><b>Mapa variant</b> <span class="small muted">· modře kde jsi · zeleně zvládnuté · oranžově na řadě</span></summary>' +
-    '<div class="mpw" id="oMapW"><div class="mpi" style="width:' + W + 'px;height:' + H + 'px"><svg width="' + W + '" height="' + H + '">' + lines + '</svg>' + boxes + '</div></div></details>';
+  return { count: all.length, html: '<div class="mpi' + (full ? ' big' : '') + '" style="width:' + W + 'px;height:' + H + 'px"><svg width="' + W + '" height="' + H + '">' + lines + '</svg>' + boxes + '</div>' };
 }
+function mapHtml(o, n) {
+  const m = mapCore(o, n, false);
+  if (m.count < 2) return '';
+  return '<details class="mp"' + (A.P.mapOff ? '' : ' open') + ' id="oMap"><summary><b>Mapa variant</b> <span class="small muted">· modře kde jsi · zeleně zvládnuté · oranžově na řadě · <a href="#stromy" data-mapop="' + o.id + '">velká mapa</a></span></summary>' +
+    '<div class="mpw" id="oMapW">' + m.html + '</div></details>';
+}
+
+/* ---------- hover preview: a small board for any move in the opening views ---------- */
+(function hoverPreview() {
+  const tip = document.createElement('div'); tip.className = 'pvw'; tip.hidden = true; document.body.appendChild(tip);
+  let curEl = null;
+  const place = ev => { const w = 214, h = 240; let x = ev.clientX + 18, y = ev.clientY + 18; if (x + w > innerWidth) x = ev.clientX - w - 12; if (y + h > innerHeight) y = ev.clientY - h - 12; tip.style.left = Math.max(4, x) + 'px'; tip.style.top = Math.max(4, y) + 'px'; };
+  document.addEventListener('pointerover', ev => {
+    if (ev.pointerType && ev.pointerType !== 'mouse') return;
+    const el = ev.target.closest && ev.target.closest('#v-zahajeni [data-go], #v-zahajeni [data-id], #v-stromy [data-go]');
+    if (!el || el.classList.contains('nvk')) { if (curEl && !(el && el === curEl)) { tip.hidden = true; curEl = null; } return; }
+    if (el === curEl) return;
+    const node = RID.get(+(el.dataset.go || el.dataset.id)); if (!node || !node.pos) { tip.hidden = true; curEl = null; return; }
+    curEl = el; const side = (node.op && node.op.side) || 'w';
+    tip.innerHTML = A.miniBoard(node.pos, side, node.move) + '<div>' + esc(node.ply ? fig(label(node.ply, node.san)) : 'Výchozí pozice') + '</div>';
+    tip.hidden = false; place(ev);
+  });
+  document.addEventListener('mousemove', ev => { if (!tip.hidden) place(ev); });
+  document.addEventListener('click', () => { tip.hidden = true; curEl = null; }, true);
+  addEventListener('hashchange', () => { tip.hidden = true; curEl = null; });
+})();
+
+/* ---------- Stromy: every opening's tree as one big map ---------- */
+const MAPV = document.createElement('section'); MAPV.className = 'view'; MAPV.id = 'v-stromy';
+document.querySelector('main') ? document.querySelector('main').appendChild(MAPV) : document.body.appendChild(MAPV);
+function renderMaps(focusId) {
+  const sel = focusId || A.P.mapsSel || 'all';
+  const ops = OPS.filter(o => sel === 'all' || (sel === 'b' ? o.side === 'b' : sel === 'w' ? o.side === 'w' : o.id === sel));
+  const chip = (v, t) => '<button class="btn' + (sel === v ? ' pri' : '') + '" data-msel="' + v + '">' + esc(t) + '</button>';
+  MAPV.innerHTML = '<div class="card" style="margin-bottom:14px;padding:14px 16px"><h2 style="margin:0 0 4px">Mapy repertoáru</h2><p class="small muted" style="margin:0 0 10px">Všechny stromy, které se učíš, pohromadě. Najeď myší na tah a uvidíš pozici, kliknutím ji otevřeš ve stromu. Zeleně jsou zvládnuté úseky, oranžová tečka je na řadě k opakování, tučně tvoje tahy.</p>' +
+    '<div class="mchips">' + chip('all', 'Vše') + chip('b', 'Za černé') + chip('w', 'Za bílé') + OPS.map(o => chip(o.id, o.name)).join('') + '</div></div>' +
+    ops.map(o => { const st = opStats(o), m = mapCore(o, null, true);
+      return '<div class="card mpsec" style="padding:14px 16px"><div class="row" style="justify-content:space-between;align-items:baseline;flex-wrap:wrap"><h3 style="margin:0">' + esc(o.name) + ' <span class="small muted" style="font-weight:400">' + (o.side === 'w' ? 'za bílé' : 'za černé') + ' · ' + st.n + ' větví · zvládnuto ' + st.known + (st.due ? ' · <span style="color:var(--red)">na řadě ' + st.due + '</span>' : '') + '</span></h3><button class="btn" data-mopen="' + o.id + '">Otevřít ve stromu</button></div>' +
+        '<div class="mpw big">' + m.html + '</div></div>'; }).join('');
+  MAPV.querySelectorAll('[data-msel]').forEach(b => b.onclick = () => { A.P.mapsSel = b.dataset.msel; A.save(); renderMaps(); });
+  MAPV.querySelectorAll('[data-mopen]').forEach(b => b.onclick = () => goNode(OPS_BY_ID[b.dataset.mopen], null));
+  MAPV.querySelectorAll('[data-go]').forEach(e => e.onclick = ev => { ev.stopPropagation(); const nd = RID.get(+e.dataset.go); if (nd) goNode(nd.op, nd); });
+}
+function goNode(o, nd) {
+  location.hash = '#zahajeni';
+  setTimeout(() => { openOp(o); S.tab = 'tree'; if (nd) S.node = nd; S.off = []; S.plan = null; S.story = null; MG.game = null; renderOpen(); window.scrollTo(0, 0); }, 30);
+}
+window.APPVIEWS.stromy = { render: () => renderMaps() };
+
 function renderOpen() {
   if (S.mode !== 'open') return;
   const o = S.op; setTabs(true); draw();
@@ -343,6 +388,7 @@ function renderOpen() {
     '<div class="row" style="margin-top:12px"><button class="btn" id="oBack">Zpět na repertoár</button></div>';
   $('#oPane').querySelectorAll('[data-id]').forEach(e => e.onclick = () => { S.node = RID.get(+e.dataset.id); S.off = []; S.evalMsg = ''; markLearned(); renderOpen(); });
   $('#oPane').querySelectorAll('[data-go]').forEach(e => e.onclick = ev => { ev.preventDefault(); ev.stopPropagation(); S.node = RID.get(+e.dataset.go); S.off = []; S.evalMsg = ''; markLearned(); renderOpen(); });
+  $('#oPane').querySelectorAll('[data-mapop]').forEach(e => e.onclick = ev => { ev.stopPropagation(); A.P.mapsSel = e.dataset.mapop; A.save(); });
   const om = $('#oMap'); if (om) om.ontoggle = () => { A.P.mapOff = !om.open; A.save(); };
   const mw = $('#oMapW'), mc = mw && mw.querySelector('.mpb.cur');
   if (mc) { let sl = Math.min(mc.offsetLeft - 170, mc.offsetLeft + mc.offsetWidth + 190 - mw.clientWidth); sl = Math.min(mc.offsetLeft - 10, Math.max(sl, mc.offsetLeft + mc.offsetWidth + 10 - mw.clientWidth)); mw.scrollLeft = Math.max(0, sl); mw.scrollTop = Math.max(0, mc.offsetTop - mw.clientHeight / 2 + mc.offsetHeight / 2); }
