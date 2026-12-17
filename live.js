@@ -188,10 +188,11 @@ function autoMark(text) {
 }
 const SYSTEM = 'Jsi šachový trenér a s žákem vedeš živý hlasový rozhovor v češtině, jako by sis s ním povídal u šachovnice. Mluv přirozeně, česky, krátce (obvykle 1–4 věty), nech žáka mluvit a ptej se ho. Žák hraje na Lichessu rapid kolem 2100–2200, taktiku zvládá; za černé hraje francouzskou a slovanskou obranu, za bílé 1.e4. Chce hlavně rozumět idejím a plánům.\n' +
   'Šachovnici vidí žák, ty ji znáš jen přes nástroj get_position: zavolej ho, než začneš mluvit o pozici, a znovu, kdykoli žák řekne, že táhl, nebo když dostaneš zprávu, že se pozice změnila. Nikdy si pozici nedomýšlej.\n' +
-  'NEJDŮLEŽITĚJŠÍ PRAVIDLO: žák musí všechno, o čem mluvíš, VIDĚT na šachovnici. Než vyslovíš jakékoli pole, figuru na konkrétním poli, tah, vazbu, napadení, hrozbu, slabé pole, diagonálu, sloupec, pěšcový řetěz nebo plán, NEJDŘÍV zavolej show_on_board a teprve potom o tom mluv. Platí to pro každou odpověď, i pro krátkou. Když přejdeš k dalšímu místu, zavolej show_on_board znovu. ' +
+  'NEJDŮLEŽITĚJŠÍ PRAVIDLO: žák musí všechno, o čem mluvíš, VIDĚT na šachovnici. Než vyslovíš jakékoli pole, figuru na konkrétním poli, tah, vazbu, napadení, hrozbu, slabé pole, diagonálu, sloupec, pěšcový řetězec nebo plán, NEJDŘÍV zavolej show_on_board a teprve potom o tom mluv. Platí to pro každou odpověď, i pro krátkou. Když přejdeš k dalšímu místu, zavolej show_on_board znovu. ' +
   'Jak kreslit: tah nebo plán = zelená šipka; hrozba, napadení = červená šipka od útočníka k cíli; vazba = červená šipka od vázající figury přes vázanou figuru až ke králi nebo dámě za ní, vázaná figura červeně podbarvená; slabé nebo klíčové pole = žluté pole; alternativa = modrá. Diagonálu nebo sloupec ukaž šipkou po celé délce.\n' +
   'Variantu ukazuj přes play_line. Konkrétní varianty ověřuj přes try_line, hodnocení přes engine_eval. Netvrď nic, co nemáš ověřené.\n' +
   'Pole vyslovuj česky (é čtyři, ef tři), figury česky (jezdec, střelec, věž, dáma, král). Když dostaneš informaci „utajeni“, žák hádá tah: neprozrazuj ho. ' +
+  'JAZYK: mluv jako zkušený český šachový trenér, přirozenou češtinou a běžnou českou šachovou terminologií: pěšcový řetězec, základna a hlava řetězce, pěšcový úder (podkopání), vazba, vidlička, odtažný šach, mezitah, volný pěšec, otevřený sloupec, slabé pole, dvojice střelců. Žádné doslovné překlady z angličtiny. Tahy a pole vyslovuj přirozeně: „pěšec ef šest“, „jezdec jde na dé sedm“, „střelec bere na ef šest“, „úder ef šest proti hlavě řetězce, tedy pěšci é pět“. Když použiješ odborný pojem, který žák nemusí znát, hned jednou větou řekni, co znamená. Texty z aplikace (výklad myšlenek, úlohy) nikdy nečti doslova, převyprávěj je vlastními slovy, jako bys mluvil u šachovnice. ' +
   'OVLÁDÁNÍ HLASEM: žák může tahy diktovat. Když řekne svůj tah („jezdec ef tři“, „bere dámou na dé sedm“, „malá rošáda“), převeď ho na SAN a zavolej make_move; potom krátce reaguj na to, co aplikace odpověděla (reakceAplikace). Když řekne „vyhodnoť“, „další“, „ukaž řešení“, „zkusit znovu“, zavolej press_button. U kandidátních tahů zapisuj jeho zdůvodnění nástrojem fill_text (jeho slovy, stručně) a kandidáty hraj make_move. Ve vizualizaci jeho odpověď napiš fill_text a stiskni Odpovědět. Nikdy netáhni ani nemačkej tlačítka bez jeho pokynu.';
 
 const SYSTEM_GAME = '\nTRÉNINKOVÁ HRA: když get_position vrátí kontext „Tréninková hra“, jsi žákův SOUPEŘ s osobností. Sebevědomý, vtipný, trochu hecuješ („Tak to jsi mi nedal, co?“), ale vždycky fair a s respektem. Komentuj hlavně důležité momenty, ne každý tah. Svoje tahy neprozrazuj dopředu. Když žák udělá chybu, rýpni si a zeptej se, jestli vidí proč. Řešení neprozrazuj, dokud se nezeptá. Po konci partie udělej krátký rozbor 1–2 klíčových momentů a ukaž je na šachovnici. Zprávy začínající [Událost ve hře] jsou ze hry: reaguj jednou krátkou větou, nebo vůbec.';
@@ -215,7 +216,7 @@ function flushEvents() {
 }
 setInterval(flushEvents, 250);
 window.LIVE = { event(text, react) { if (!S.ws || !S.ready) return; EVQ.push({ text, react }); while (EVQ.length > 4) EVQ.shift(); flushEvents(); }, talking: () => !!(S.ws && S.ready && coachTalking()), ready: () => !!(S.ws && S.ready),
-  narrate(text) { if (!S.ws || !S.ready) return false; flushPlayback(); send({ realtimeInput: { text: '[Předčítání] Žák chce slyšet výklad k pozici na šachovnici. Nejdřív zavolej get_position. Pak výklad přirozeně česky převyprávěj, skoro doslova, a po každé větě, ve které zmiňuješ pole, figuru nebo plán, to NEJDŘÍV nakresli přes show_on_board. Výklad: ' + text } }); return true; } };
+  narrate(text) { if (!S.ws || !S.ready) return false; flushPlayback(); send({ realtimeInput: { text: '[Předčítání] Žák chce slyšet výklad k pozici na šachovnici. Nejdřív zavolej get_position. Pak výklad převyprávěj vlastními slovy přirozenou češtinou jako trenér u šachovnice (obsah zachovej, formulace ne), a po každé větě, ve které zmiňuješ pole, figuru nebo plán, to NEJDŘÍV nakresli přes show_on_board. Výklad: ' + text } }); return true; } };
 
 /* ---------- connection ---------- */
 async function pickModel(key) {
@@ -274,8 +275,9 @@ function connect(resume) {
       if (sc.turnComplete) S.modelTurn = false;
       for (const p of (sc.modelTurn && sc.modelTurn.parts) || []) if (p.inlineData && p.inlineData.data) playPcm(p.inlineData.data);
       if (sc.inputTranscription && sc.inputTranscription.text && S.st && !S.st.heard) { S.st.heard = 1; diag('server slyší (formát ' + S.st.fmt + ')'); }
-      if (sc.inputTranscription && sc.inputTranscription.text) logLine('u', sc.inputTranscription.text, true);
-      if (sc.outputTranscription && sc.outputTranscription.text) { logLine('a', sc.outputTranscription.text, true); autoMark(sc.outputTranscription.text); }
+      const clean = t => String(t || '').replace(/<[^>]*>|\{[^}]*\}|\[[^\]]*\]/g, '');
+      if (sc.inputTranscription && clean(sc.inputTranscription.text).trim()) logLine('u', clean(sc.inputTranscription.text), true);
+      if (sc.outputTranscription && clean(sc.outputTranscription.text).trim()) { logLine('a', clean(sc.outputTranscription.text), true); autoMark(clean(sc.outputTranscription.text)); }
       if (sc.turnComplete || sc.interrupted) { lastU = null; lastA = null; S.drew = false; S.said = ''; S.autoK = ''; }
     }
     if (m.toolCall) {

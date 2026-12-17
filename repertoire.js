@@ -8,12 +8,12 @@ const fromLegacy = id => { const l = legacy(id); return { id: l.id, name: l.name
 
 const FRENCH = {
   id: 'fr', group: 'be4', side: 'b', name: 'Francouzská obrana', start: 'e4 e6',
-  intro: 'Pevná obrana, ve které černý nechá bílého postavit centrum a pak ho podkopává zlomy …c5 a …f6. Hrajeme klasický systém 3.Nc3 Nf6 (proti 3.Nc3 i 3.Nd2), proti postupové variantě 3…c5 s …Qb6. Strategicky jasné pozice, kde rozhoduje pochopení struktury víc než teorie.',
+  intro: 'Pevná obrana, ve které černý nechá bílého postavit centrum a pak ho podkopává údery …c5 a …f6. Hrajeme klasický systém 3.Nc3 Nf6 (proti 3.Nc3 i 3.Nd2), proti postupové variantě 3…c5 s …Qb6. Strategicky jasné pozice, kde rozhoduje pochopení struktury víc než teorie.',
   guide: {
-    structure: 'Pěšcový řetěz bílého d4–e5 proti černému e6–d5. Bílý má prostor na královském křídle a útočí tam (f4–f5, Qg4, Bxh7+). Černý hraje na dámském křídle a útočí na základnu řetězu d4: …c5, …Nc6, …Qb6, často …f6 proti hlavě řetězu e5.',
+    structure: 'Pěšcový řetězec bílého d4–e5 proti černému e6–d5. Bílý má prostor na královském křídle a útočí tam (f4–f5, Qg4, Bxh7+). Černý hraje na dámském křídle a útočí na základnu řetězce d4: …c5, …Nc6, …Qb6, často …f6 proti hlavě řetězce e5.',
     plans: [
-      { t: 'Zlom …c5: útok na základnu řetězu', txt: 'Nejdůležitější tah francouzské. Pěšec d4 drží celý bílý řetěz; když padne, e5 visí ve vzduchu. Proto skoro vždy …c5, …Nc6 a …Qb6.', moves: 'e4 e6 d4 d5 e5 c5 c3 Nc6 Nf3 Qb6', shapes: 'Gc5d4,Gc6d4,Gb6d4,Rd4' },
-      { t: 'Zlom …f6: útok na hlavu řetězu', txt: 'Když bílý drží d4 pevně, černý podkope e5 tahem …f6. Otevře se sloupec f pro věž a černé figury dostanou pole e5 a e4. Riziko: oslabené pole e6 a diagonála a2–g8.', moves: 'e4 e6 d4 d5 Nd2 Nf6 e5 Nfd7 Bd3 c5 c3 Nc6 Ne2 cxd4 cxd4', shapes: 'Gf7f6,Re5,Ye6' },
+      { t: 'Úder …c5: útok na základnu řetězce', txt: 'Nejdůležitější tah francouzské. Pěšec d4 drží celý bílý řetězec; když padne, e5 visí ve vzduchu. Proto skoro vždy …c5, …Nc6 a …Qb6.', moves: 'e4 e6 d4 d5 e5 c5 c3 Nc6 Nf3 Qb6', shapes: 'Gc5d4,Gc6d4,Gb6d4,Rd4' },
+      { t: 'Úder …f6: útok na hlavu řetězce', txt: 'Když bílý drží d4 pevně, černý podkope e5 tahem …f6. Otevře se sloupec f pro věž a černé figury dostanou pole e5 a e4. Riziko: oslabené pole e6 a diagonála a2–g8.', moves: 'e4 e6 d4 d5 Nd2 Nf6 e5 Nfd7 Bd3 c5 c3 Nc6 Ne2 cxd4 cxd4', shapes: 'Gf7f6,Re5,Ye6' },
       { t: 'Tlak na d4 ze všech stran', txt: 'Typická sestava černého: jezdec c6, druhý jezdec přes e7 nebo h6 na f5, dáma b6. Na d4 pak míří až čtyři figury a bílý musí bránit místo útočit.', moves: 'e4 e6 d4 d5 e5 c5 c3 Nc6 Nf3 Qb6 Be2 cxd4 cxd4 Nh6 Nc3 Nf5', shapes: 'Gc6d4,Gf5d4,Gb6d4,Rd4' },
       { t: 'Plán bílého: útok na krále', txt: 'Bílý má prostor na královském křídle. Hlídej oběť Bxh7+ (řecký dar), postup f4–f5 a výpad Qg4. Nerošuj automaticky, dokud jezdec f6 nemůže hlídat h7.', moves: 'e4 e6 d4 d5 Nc3 Nf6 e5 Nfd7 Nf3 c5 dxc5 Nc6 Bf4 Bxc5 Bd3', shapes: 'Rd3h7,Rf3g5,Rh7' }
     ],
@@ -35,7 +35,7 @@ const FRENCH = {
       'Izolovaný pěšec d5 černého (po …cxd4 exd4 a dxc4) je v koncovce slabinou, ve střední hře zdrojem aktivity.'
     ],
     mistakes: [
-      'Zapomenutý zlom …c5. Bez něj bílý v klidu útočí na královském křídle.',
+      'Zapomenutý úder …c5. Bez něj bílý v klidu útočí na královském křídle.',
       'Předčasné …f6, když bílý může vzít exf6 a obsadit e5 jezdcem nebo dát šach na h5.',
       'Rošáda do útoku, když na f6 chybí jezdec a bílý má Bd3 a Nf3.',
       'Braní …Nxd4 bez kontroly šachu Bb5+.'
@@ -46,18 +46,18 @@ const FRENCH = {
     { id: 'fr-t2', title: 'Řecký dar Bxh7+', moves: 'e4 e6 d4 d5 Nc3 Nf6 e5 Nfd7 Nf3 c5 dxc5 Nc6 Bf4 Bxc5 Bd3 O-O', find: 'w', solution: 'Bxh7+', text: 'Černý zarošoval, ale jezdec už nestojí na f6 a h7 nikdo nebrání. Po Bxh7+ Kxh7 Ng5+ a Qh5 má bílý drtivý útok, Stockfish hodnotí pozici asi na +2. Správně je 8…f6 a nejdřív otevřít hru.' }
   ],
   chapters: [
-    { id: 'fr-adv-be2', name: 'Postupová 3.e5: 6.Be2', pgn: 'e4 e6 {[%f 3] Francouzská obrana. Černý připravuje …d5 a chce bojovat o centrum pěšci, ne figurami.} d4 d5 e5 {[%f 3] Postupová varianta. Bílý zabere prostor a zablokuje střelce c8.} c5 {Hned útok na základnu řetězu d4. Toto je hlavní myšlenka celé francouzské.} c3 {[%f 3]} Nc6 {Další figura míří na d4.} Nf3 Qb6 {Dáma tlačí na d4 a b2. Bílý nemůže v klidu vyvinout střelce c1.} Be2 {[%f 2] Klidné kryté pokračování: střelec uvolní místo pro rošádu.} cxd4 cxd4 Nh6 {Jezdec jde přes h6 na f5, kde napadá d4. Na e7 by bránil střelci f8.} Nc3 Nf5 {Na d4 míří jezdci c6 a f5 a dáma b6. Bílý musí bránit.} Na4 {Bílý vyhání dámu a chce Bc3 nebo b4.} Qa5+ Bd2 Bb4 {Výměna černopolných střelců oslabí bílá pole a d4.} Bc3 b5 {Aktivní hra: jezdec a4 je napaden a černý získává prostor na dámském křídle. Pozice je vyrovnaná.}' },
+    { id: 'fr-adv-be2', name: 'Postupová 3.e5: 6.Be2', pgn: 'e4 e6 {[%f 3] Francouzská obrana. Černý připravuje …d5 a chce bojovat o centrum pěšci, ne figurami.} d4 d5 e5 {[%f 3] Postupová varianta. Bílý zabere prostor a zablokuje střelce c8.} c5 {Hned útok na základnu řetězce d4. Toto je hlavní myšlenka celé francouzské.} c3 {[%f 3]} Nc6 {Další figura míří na d4.} Nf3 Qb6 {Dáma tlačí na d4 a b2. Bílý nemůže v klidu vyvinout střelce c1.} Be2 {[%f 2] Klidné kryté pokračování: střelec uvolní místo pro rošádu.} cxd4 cxd4 Nh6 {Jezdec jde přes h6 na f5, kde napadá d4. Na e7 by bránil střelci f8.} Nc3 Nf5 {Na d4 míří jezdci c6 a f5 a dáma b6. Bílý musí bránit.} Na4 {Bílý vyhání dámu a chce Bc3 nebo b4.} Qa5+ Bd2 Bb4 {Výměna černopolných střelců oslabí bílá pole a d4.} Bc3 b5 {Aktivní hra: jezdec a4 je napaden a černý získává prostor na dámském křídle. Pozice je vyrovnaná.}' },
     { id: 'fr-adv-a3', name: 'Postupová 3.e5: 6.a3', pgn: 'e4 e6 d4 d5 e5 c5 c3 Nc6 Nf3 Qb6 a3 {[%f 3] Bílý chce b4 a vyměnit pěšce c5 nebo zabrat prostor na dámském křídle.} c4 {Černý uzavře dámské křídlo a zabrání b4 s výměnou. Pole b3 je teď slabé.} Nbd2 Na5 {Jezdec míří na b3. Plán: …Bd7, …Ne7–c6 a …O-O-O nebo …h5 proti g4. Bílý hraje na královském křídle, černý drží dámské.}' },
     { id: 'fr-adv-bd3', name: 'Postupová 3.e5: 6.Bd3 (gambit)', pgn: 'e4 e6 d4 d5 e5 c5 c3 Nc6 Nf3 Qb6 Bd3 {[%f 2] Gambit Milnera-Barryho. Bílý nabízí pěšce d4 za vývoj.} cxd4 cxd4 Bd7 {Pozor: 7…Nxd4? 8.Nxd4 Qxd4 9.Bb5+ a černý přijde o dámu. Nejdřív …Bd7, aby šach z b5 nehrozil.} O-O Nxd4 {Teď je braní bezpečné.} Nxd4 Qxd4 Nc3 {Bílý má za pěšce rychlejší vývoj.} a6 {Brání Nb5 a připravuje …Ne7–c6. Na …Qxe5 nespěchej, otevřel bys bílému sloupec e.} Qe2 Ne7 {Jezdec jde na c6 a zpevní obranu. Černý má pěšce navíc a Stockfish ho hodnotí lépe.}' },
     { id: 'fr-adv-na3', name: 'Postupová 3.e5: 6.Na3', pgn: 'e4 e6 d4 d5 e5 c5 c3 Nc6 Nf3 Qb6 Na3 {[%f 1] Jezdec jde přes c2 a kryje d4.} cxd4 cxd4 Bxa3 {Výměnou černý zdvojí bílé pěšce na sloupci a.} bxa3 Nge7 {Jezdec jde na f5. Bílý má dvojici střelců, černý lepší strukturu.}' },
-    { id: 'fr-adv-dxc5', name: 'Postupová 3.e5: 4.dxc5', pgn: 'e4 e6 d4 d5 e5 c5 dxc5 {[%f 1] Bílý vzdá řetěz a chce udržet pole d4 a e5 figurami.} Nc6 Nf3 Bxc5 {Černý vrací pěšce s rychlým vývojem.} Bd3 f6 {Ihned podkopat e5, dokud je bílý nevyvinutý.} Qe2 fxe5 Nxe5 Nf6 {Černý má volnou hru a silné centrum. Vyrovnaná pozice.}' },
+    { id: 'fr-adv-dxc5', name: 'Postupová 3.e5: 4.dxc5', pgn: 'e4 e6 d4 d5 e5 c5 dxc5 {[%f 1] Bílý vzdá řetězec a chce udržet pole d4 a e5 figurami.} Nc6 Nf3 Bxc5 {Černý vrací pěšce s rychlým vývojem.} Bd3 f6 {Ihned podkopat e5, dokud je bílý nevyvinutý.} Qe2 fxe5 Nxe5 Nf6 {Černý má volnou hru a silné centrum. Vyrovnaná pozice.}' },
     { id: 'fr-st-f4', name: 'Steinitzova 4.e5 Nfd7 5.f4', pgn: 'e4 e6 d4 d5 Nc3 {[%f 3] Hlavní pokračování. Jezdec kryje e4.} Nf6 {Klasický systém. Útok na e4 nutí bílého k rozhodnutí.} e5 {[%f 3] Steinitzova varianta.} Nfd7 {Jezdec uhne a připraví …c5.} f4 {[%f 3] Bílý drží e5 pěšcem a připravuje f5.} c5 Nf3 Nc6 Be3 {Bílý hlídá d4 třemi figurami.} cxd4 Nxd4 Bc5 {Výměna na d4 odvede bílé figury z obrany královského křídla.} Qd2 O-O {Teď je rošáda bezpečná, bílý nemá Bd3.} O-O-O a6 {Ostrá pozice s opačnými rošádami. Černý útočí pěšci …b5–b4 a …Qa5, bílý tahy h4–h5 a f5. Rozhoduje rychlost.}' },
-    { id: 'fr-st-nce2', name: 'Steinitzova: 5.Nce2', pgn: 'e4 e6 d4 d5 Nc3 Nf6 e5 Nfd7 Nce2 {[%f 2] Jezdec uhne, aby bílý mohl podpořit d4 pěšcem c3.} c5 c3 Nc6 f4 Qb6 {Typický tlak na d4 a b2.} Nf3 f6 {Podkop hlavy řetězu. Bílý má velké centrum, které musí udržet.}' },
+    { id: 'fr-st-nce2', name: 'Steinitzova: 5.Nce2', pgn: 'e4 e6 d4 d5 Nc3 Nf6 e5 Nfd7 Nce2 {[%f 2] Jezdec uhne, aby bílý mohl podpořit d4 pěšcem c3.} c5 c3 Nc6 f4 Qb6 {Typický tlak na d4 a b2.} Nf3 f6 {Podkop hlavy řetězce. Bílý má velké centrum, které musí udržet.}' },
     { id: 'fr-st-nf3', name: 'Steinitzova: 5.Nf3', pgn: 'e4 e6 d4 d5 Nc3 Nf6 e5 Nfd7 Nf3 {[%f 2] Rychlý vývoj, bez f4.} c5 dxc5 {Bílý se vzdá d4, aby získal pole d4 pro figury.} Nc6 Bf4 Bxc5 Bd3 f6 {Pozor na past: 8…O-O? 9.Bxh7+! Nejdřív otevřít sloupec f.} exf6 Nxf6 O-O O-O {Černý má aktivní figury a centrum e6–d5. Pěšec e6 je ale slabší, hlídej ho.}' },
     { id: 'fr-burn', name: 'Burnova 4.Bg5 dxe4: 6.Bxf6', pgn: 'e4 e6 d4 d5 Nc3 Nf6 Bg5 {[%f 3] Vazba jezdce.} dxe4 {Burnova varianta. Černý uvolní centrum a získá pevnou pozici bez velké teorie.} Nxe4 Be7 Bxf6 {[%f 3]} Bxf6 {Černý má dvojici střelců. Plán: …Nd7, …O-O, pak …c5 nebo …b6 s …Bb7.} Nf3 Nd7 Qd2 O-O O-O-O b6 {Střelec jde na b7 na dlouhou diagonálu. Bílý má prostor, černý pevnou pozici a dva střelce.}' },
-    { id: 'fr-burn-nxf6', name: 'Burnova: 6.Nxf6+', pgn: 'e4 e6 d4 d5 Nc3 Nf6 Bg5 dxe4 Nxe4 Be7 Nxf6+ {[%f 2]} Bxf6 Bxf6 Qxf6 {Výměny ulehčují obranu. Černý chce …O-O, …Rd8 a zlom …c5 nebo …e5.} Nf3 O-O Qd2 Rd8 {Tlak na d4 připravuje …c5. Pozice je vyrovnaná.}' },
+    { id: 'fr-burn-nxf6', name: 'Burnova: 6.Nxf6+', pgn: 'e4 e6 d4 d5 Nc3 Nf6 Bg5 dxe4 Nxe4 Be7 Nxf6+ {[%f 2]} Bxf6 Bxf6 Qxf6 {Výměny ulehčují obranu. Černý chce …O-O, …Rd8 a úder …c5 nebo …e5.} Nf3 O-O Qd2 Rd8 {Tlak na d4 připravuje …c5. Pozice je vyrovnaná.}' },
     { id: 'fr-nc3-exd5', name: '3.Nc3 Nf6 4.exd5', pgn: 'e4 e6 d4 d5 Nc3 Nf6 exd5 {[%f 1] Výměnná struktura.} exd5 Bd3 c5 {Aktivní pokračování: černý chce …c4 nebo izolovaného pěšce s volnou hrou.}' },
-    { id: 'fr-tar', name: 'Tarraschova 3.Nd2: 7.Ne2', pgn: 'e4 e6 d4 d5 Nd2 {[%f 3] Tarraschova varianta. Jezdec neblokuje pěšce c, bílý chce c3.} Nf6 {Stejný systém jako proti 3.Nc3.} e5 {[%f 3]} Nfd7 Bd3 c5 c3 Nc6 Ne2 {[%f 3] Bílý chce Nf3 a pevně držet d4.} cxd4 cxd4 f6 {Podkop e5. Po výměně vznikne struktura s opožděným pěšcem e6, ale aktivními figurami.} exf6 Nxf6 Nf3 Bd6 O-O Qc7 {Dáma a střelec míří na h2, pole e5 patří černému.} Nc3 a6 {Brání Nb5. Plán: …O-O, …Bd7, …Rae8 a zlom …e5. Bílý cílí na e6 a pole e5.}' },
+    { id: 'fr-tar', name: 'Tarraschova 3.Nd2: 7.Ne2', pgn: 'e4 e6 d4 d5 Nd2 {[%f 3] Tarraschova varianta. Jezdec neblokuje pěšce c, bílý chce c3.} Nf6 {Stejný systém jako proti 3.Nc3.} e5 {[%f 3]} Nfd7 Bd3 c5 c3 Nc6 Ne2 {[%f 3] Bílý chce Nf3 a pevně držet d4.} cxd4 cxd4 f6 {Podkop e5. Po výměně vznikne struktura s opožděným pěšcem e6, ale aktivními figurami.} exf6 Nxf6 Nf3 Bd6 O-O Qc7 {Dáma a střelec míří na h2, pole e5 patří černému.} Nc3 a6 {Brání Nb5. Plán: …O-O, …Bd7, …Rae8 a úder …e5. Bílý cílí na e6 a pole e5.}' },
     { id: 'fr-tar-ngf3', name: 'Tarraschova: 7.Ngf3 (gambit)', pgn: 'e4 e6 d4 d5 Nd2 Nf6 e5 Nfd7 Bd3 c5 c3 Nc6 Ngf3 {[%f 2] Bílý nabízí pěšce d4.} Qb6 O-O cxd4 cxd4 Nxd4 Nxd4 Qxd4 Nf3 Qb6 {Černý má pěšce navíc. Bílý má vývoj a tlak; hraj …Bc5 nebo …Be7, …O-O a nespěchej s …f6.}' },
     { id: 'fr-tar-f4', name: 'Tarraschova: 5.f4', pgn: 'e4 e6 d4 d5 Nd2 Nf6 e5 Nfd7 f4 {[%f 1]} c5 c3 Nc6 Ndf3 Qb6 g3 cxd4 cxd4 Bb4+ {Šach připomene, že bílý král nemá kam. Černý má pohodlnou hru proti přetaženému centru.}' },
     { id: 'fr-ex', name: 'Výměnná 3.exd5: 4.Bd3', pgn: 'e4 e6 d4 d5 exd5 {[%f 2] Výměnná varianta. Symetrie, ale černý střelec c8 je teď volný.} exd5 Bd3 {[%f 2]} Nc6 {Tlak na d4. Černý se nebojí aktivní hry.} c3 Bd6 Nf3 Nge7 {Jezdec na e7 nechá volnou cestu pěšci f a kryje d5.} O-O Bg4 {Vazba jezdce a tlak na d4. Černý může hrát i …Qd7 a velkou rošádu.}' },
@@ -78,12 +78,12 @@ const SLAV = {
     plans: [
       { t: 'Střelec ven před …e6', txt: 'Hlavní výhoda slovanské: nejdřív …Bf5, teprve pak …e6. Kdyby šel pěšec na e6 dřív, střelec c8 by zůstal zavřený jako ve francouzské.', moves: 'd4 d5 c4 c6 Nf3 Nf6 Nc3 dxc4 a4 Bf5', shapes: 'Gc8f5,Ye4' },
       { t: 'Kontrola pole e4', txt: 'Střelec f5, jezdec f6 a často …Bb4 brání bílému postup e4. Když bílý e4 prosadí, černý střelec ustupuje na g6 a hraje …Bh5 nebo …c5.', moves: 'd4 d5 c4 c6 Nf3 Nf6 Nc3 dxc4 a4 Bf5 e3 e6 Bxc4 Bb4', shapes: 'Gf5e4,Gf6e4,Gb4c3,Ye4' },
-      { t: 'Zlomy …c5 a …e5', txt: 'Když má černý vyvinuto, uvolní hru jedním ze zlomů. …e5 otevře střelce e7 a vymění bílý střed, …c5 útočí na d4. Bez zlomu by byl černý jen pasivní.', moves: 'd4 d5 c4 c6 Nf3 Nf6 Qc2 dxc4 Qxc4 Bf5 Nc3 e6 g3 Nbd7 Bg2 Be7 O-O O-O', shapes: 'Gc6c5,Ge6e5' },
+      { t: 'Údery …c5 a …e5', txt: 'Když má černý vyvinuto, uvolní hru jedním z úderů. …e5 otevře střelce e7 a vymění bílý střed, …c5 útočí na d4. Bez úderu by byl černý jen pasivní.', moves: 'd4 d5 c4 c6 Nf3 Nf6 Qc2 dxc4 Qxc4 Bf5 Nc3 e6 g3 Nbd7 Bg2 Be7 O-O O-O', shapes: 'Gc6c5,Ge6e5' },
       { t: 'Hlídej b7 po Qb3', txt: 'Když střelec opustí c8, pěšec b7 je bez obrany. Na Qb3 odpovídej …Qb6 nebo …Qc7, ne vývojem jezdce.', moves: 'd4 d5 c4 c6 Nf3 Nf6 e3 Bf5 cxd5 cxd5 Qb3', shapes: 'Rb3b7,Rb7' }
     ],
     maneuvers: [
       'Střelec c8 přes f5 na g6 nebo h5, kde vázne jezdce f3.',
-      'Jezdec b8 přes d7, odkud podpoří zlom …e5 nebo …c5.',
+      'Jezdec b8 přes d7, odkud podpoří úder …e5 nebo …c5.',
       'Proti tahu a4 použij pole b4 pro střelce: tlak na c3 brání e4.',
       'Ve výměnné variantě hraj zrcadlově: …Nc6, …Bf5, …e6 a …Bb4 nebo …Bd6.'
     ],
@@ -101,7 +101,7 @@ const SLAV = {
       'Předčasné …e6 před vyvedením střelce c8.',
       'Zapomenutý pěšec b7 po Qb3.',
       'Snaha držet pěšce c4 za každou cenu, když bílý může a4 a tlak na b5.',
-      'Pasivní hra bez zlomu …c5 nebo …e5.'
+      'Pasivní hra bez úderu …c5 nebo …e5.'
     ]
   },
   traps: [
@@ -109,14 +109,14 @@ const SLAV = {
   ],
   chapters: [
     { id: 'sl-main', name: 'Hlavní varianta 5.a4 Bf5 6.e3', pgn: 'd4 d5 c4 {[%f 3]} c6 {Slovanská obrana. Pěšec c6 kryje d5 a střelec c8 zůstane volný.} Nf3 {[%f 3]} Nf6 Nc3 {[%f 3]} dxc4 {Černý vezme pěšce, ale nesnaží se ho za každou cenu držet. Cíl je vyvést střelce na f5 a mít volnou hru.} a4 {[%f 3] Bílý brání …b5.} Bf5 {Střelec ven dřív než …e6.} e3 {[%f 3]} e6 Bxc4 Bb4 {Vazba jezdce c3 brání e4.} O-O O-O Qe2 Nbd7 e4 {Bílý prosadil e4.} Bg6 Bd3 Bh5 {Střelec vázne jezdce f3 a zvyšuje tlak na d4.} e5 Nd5 {Jezdec obsadí silné pole d5. Pozice je vyrovnaná; černý plánuje …c5 nebo …f6.}' },
-    { id: 'sl-ne5', name: '5.a4 Bf5 6.Ne5', pgn: 'd4 d5 c4 c6 Nf3 Nf6 Nc3 dxc4 a4 Bf5 Ne5 {[%f 2] Bílý chce vzít c4 jezdcem a postavit e4.} Nbd7 Nxc4 Qc7 {Dáma hlídá e5 a připravuje …e5.} g3 e5 {Zlom, který uvolní celou černou hru.} dxe5 Nxe5 Bf4 Nfd7 Bg2 g5 {Ostré, ale osvědčené: černý vyžene střelce a získá prostor. Pozice je dynamicky vyrovnaná.}' },
-    { id: 'sl-nh4', name: '5.a4 Bf5 6.Nh4', pgn: 'd4 d5 c4 c6 Nf3 Nf6 Nc3 dxc4 a4 Bf5 Nh4 {[%f 1] Útok na střelce.} Bc8 {Střelec se vrátí; jezdec na h4 stojí špatně.} e3 e5 {Okamžitý zlom ve středu, protože jezdec h4 nekryje d4.} Bxc4 exd4 exd4 Be7 {Bílý má izolovaného pěšce d4, černý pohodlný vývoj.}' },
+    { id: 'sl-ne5', name: '5.a4 Bf5 6.Ne5', pgn: 'd4 d5 c4 c6 Nf3 Nf6 Nc3 dxc4 a4 Bf5 Ne5 {[%f 2] Bílý chce vzít c4 jezdcem a postavit e4.} Nbd7 Nxc4 Qc7 {Dáma hlídá e5 a připravuje …e5.} g3 e5 {Úder, který uvolní celou černou hru.} dxe5 Nxe5 Bf4 Nfd7 Bg2 g5 {Ostré, ale osvědčené: černý vyžene střelce a získá prostor. Pozice je dynamicky vyrovnaná.}' },
+    { id: 'sl-nh4', name: '5.a4 Bf5 6.Nh4', pgn: 'd4 d5 c4 c6 Nf3 Nf6 Nc3 dxc4 a4 Bf5 Nh4 {[%f 1] Útok na střelce.} Bc8 {Střelec se vrátí; jezdec na h4 stojí špatně.} e3 e5 {Okamžitý úder ve středu, protože jezdec h4 nekryje d4.} Bxc4 exd4 exd4 Be7 {Bílý má izolovaného pěšce d4, černý pohodlný vývoj.}' },
     { id: 'sl-e3', name: '5.e3 b5', pgn: 'd4 d5 c4 c6 Nf3 Nf6 Nc3 dxc4 e3 {[%f 2] Klidné pokračování bez a4.} b5 {Bez a4 může černý pěšce držet.} a4 b4 Na2 e6 Bxc4 Be7 O-O O-O {Černý má prostor na dámském křídle; plán …Bb7, …c5 a …Nbd7.}' },
     { id: 'sl-e4', name: '5.e4 b5 (Gellerův gambit)', pgn: 'd4 d5 c4 c6 Nf3 Nf6 Nc3 dxc4 e4 {[%f 1] Bílý obětuje pěšce za centrum.} b5 e5 Nd5 a4 e6 axb5 Nxc3 bxc3 cxb5 Ng5 Bb7 Qh5 g6 Qg4 Be7 {Černý má pěšce navíc a pevnou pozici. Bílý má útok na královském křídle, proto nerošuj zbrkle.}' },
     { id: 'sl-4e3', name: '4.e3 Bf5 5.Nc3 e6 6.Nh4', pgn: 'd4 d5 c4 c6 Nf3 Nf6 e3 {[%f 3] Bílý pevně kryje c4.} Bf5 {Střelec ven, dokud je cesta volná.} Nc3 {[%f 3]} e6 Nh4 Bg6 Nxg6 hxg6 {Bílý získal dvojici střelců, černý otevřený sloupec h a pevnou strukturu.} Bd3 Nbd7 O-O Bd6 {Černý má solidní hru, plán …Qe7 a …e5 nebo …dxc4 s …e5.}' },
     { id: 'sl-4e3-ex', name: '4.e3 Bf5 5.cxd5', pgn: 'd4 d5 c4 c6 Nf3 Nf6 e3 Bf5 cxd5 {[%f 2]} cxd5 Qb3 {Útok na b7.} Qb6 {Jediný dobrý tah: 6…Nc6? 7.Qxb7 ztrácí pěšce.} Qxb6 axb6 Nc3 e6 Nb5 Na6 {Koncovka bez dam. Sloupec a je otevřený, černý drží c7.}' },
     { id: 'sl-4e3-qb3', name: '4.e3 Bf5 5.Qb3', pgn: 'd4 d5 c4 c6 Nf3 Nf6 e3 Bf5 Qb3 {[%f 1]} Qb6 Nc3 e6 Nh4 Bg6 {Pevná pozice. Po Nxg6 hxg6 má černý sloupec h.}' },
-    { id: 'sl-qc2', name: '4.Qc2', pgn: 'd4 d5 c4 c6 Nf3 Nf6 Qc2 {[%f 1] Dáma kryje c4 a e4.} dxc4 Qxc4 Bf5 {Střelec ven s tempem proti dámě později (…Bd3 nebo …Be4).} Nc3 e6 g3 Nbd7 Bg2 Be7 O-O O-O {Plán: …Ne4 nebo zlom …c5 či …e5.}' },
+    { id: 'sl-qc2', name: '4.Qc2', pgn: 'd4 d5 c4 c6 Nf3 Nf6 Qc2 {[%f 1] Dáma kryje c4 a e4.} dxc4 Qxc4 Bf5 {Střelec ven s tempem proti dámě později (…Bd3 nebo …Be4).} Nc3 e6 g3 Nbd7 Bg2 Be7 O-O O-O {Plán: …Ne4 nebo úder …c5 či …e5.}' },
     { id: 'sl-g3', name: '4.g3 (katalánská sestava)', pgn: 'd4 d5 c4 c6 Nf3 Nf6 g3 {[%f 2] Katalánský systém. Střelec g2 tlačí na d5.} Bf5 Bg2 e6 O-O Nbd7 Nc3 h6 {Ústupové pole pro střelce, aby Nh4 nemohl vyměnit. Pevná pozice proti katalánskému tlaku.}' },
     { id: 'sl-nc3', name: '3.Nc3 Nf6 4.e3 a6', pgn: 'd4 d5 c4 c6 Nc3 {[%f 2]} Nf6 e3 {[%f 2] Proti 4.Nf3 vznikne hlavní varianta. Po 4.e3 by …Bf5 narazilo na cxd5 a Qb3.} a6 {Systém Čebaněnka: připravuje …b5.} Nf3 b5 b3 Bg4 h3 Bxf3 Qxf3 e6 {Černý vyměnil špatného střelce a má solidní hru. Plán …Nbd7, …Bb4 nebo …Bd6.}' },
     { id: 'sl-ex', name: 'Výměnná 3.cxd5', pgn: 'd4 d5 c4 c6 cxd5 {[%f 2] Výměnná varianta. Symetrie, ale černý je o tempo pozadu.} cxd5 Nc3 Nf6 Bf4 Nc6 e3 Bf5 {Zrcadlové postavení. Pozor na Qb3: proto co nejdřív …e6 a …Bb4.} Nf3 e6 Qb3 Bb4 Bb5 O-O {Černý dokončil vývoj a pozice je vyrovnaná.}' }
@@ -159,7 +159,7 @@ const FLANK = {
   guide: {
     structure: 'Černý staví pevný trojúhelník c6–d5–e6 se střelcem venku. Bílý tlačí z boku (c4, b3, g3) a čeká, až černý udělá chybu ve středu.',
     plans: [
-      { t: 'Slovanská sestava proti fianchettu', txt: 'Střelec na f5 nebo g4, pěšci c6–d5–e6, jezdec d7. Pak zlom …e5 nebo …a5–a4.', moves: 'Nf3 d5 c4 c6 b3 Nf6 g3 Bf5 Bg2 e6 O-O Nbd7 Bb2 Be7 d3 O-O', shapes: 'Ge6e5,Ga7a5' },
+      { t: 'Slovanská sestava proti fianchettu', txt: 'Střelec na f5 nebo g4, pěšci c6–d5–e6, jezdec d7. Pak úder …e5 nebo …a5–a4.', moves: 'Nf3 d5 c4 c6 b3 Nf6 g3 Bf5 Bg2 e6 O-O Nbd7 Bb2 Be7 d3 O-O', shapes: 'Ge6e5,Ga7a5' },
       { t: 'Panovova struktura po 1.c4 c6 2.e4', txt: 'Po výměně na d5 vznikne izolovaný pěšec d4 bílého (nebo bílý vrátí pěšce). Blokuj d5 a měň figury.', moves: 'c4 c6 e4 d5 exd5 cxd5 d4 Nf6 Nc3 e6 Nf3 Be7', shapes: 'Yd5,Rd4' }
     ],
     maneuvers: ['Střelec c8 ven ještě před …e6.', 'Proti Qb3 vždy …Qb6 nebo …Qc7.'],

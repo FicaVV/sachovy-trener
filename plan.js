@@ -2,8 +2,8 @@
    rozcvička (taktika) → lekce (myšlenky s šipkami a otázkami) → praxe (dohrávka proti enginu s trenérem) → opakování.
    Na konci týdne test. Lekce používají stejný prohlížeč jako Myšlenky zahájení (openings.js). */
 window.LESSONS = {
-  /* ---------- Blok 1, týden 1: postupová varianta, řetěz a zlomy ---------- */
-  w1d1: { op: 'fr', title: 'Řetěz a tlak na d4', steps: [{ ref: ['fr', 0] }, { ref: ['fr', 1] }, { ref: ['fr', 2] }, { ref: ['fr', 3] }, { ref: ['fr', 4] }] },
+  /* ---------- Blok 1, týden 1: postupová varianta, řetězec a údery ---------- */
+  w1d1: { op: 'fr', title: 'Řetězec a tlak na d4', steps: [{ ref: ['fr', 0] }, { ref: ['fr', 1] }, { ref: ['fr', 2] }, { ref: ['fr', 3] }, { ref: ['fr', 4] }] },
   w1d2: { op: 'fr', title: 'Gambit 6.Bd3 a uzavření …c4', steps: [
     { t: 'Otázka: smíš brát na d4?', moves: 'e4 e6 d4 d5 e5 c5 c3 Nc6 Nf3 Qb6 Bd3 cxd4 cxd4', shapes: '',
       quiz: { ask: 'Bílý zahrál Bd3 a pěšec d4 vypadá nekrytý. Co zahraješ?', ok: ['Bd7'], a: 'Nejdřív …Bd7! Po 7…Nxd4? 8.Nxd4 Qxd4 9.Bb5+ bílý odkryje útok dámy d1 na černou dámu d4 a černý ji ztratí. Střelec na d7 šach z b5 předem zablokuje.', shapes: 'Gc8d7,Rf1b5,Rd1d4' }, txt: '' },
@@ -14,14 +14,14 @@ window.LESSONS = {
     { t: 'Otázka: kam s jezdcem c6?', moves: 'e4 e6 d4 d5 e5 c5 c3 Nc6 Nf3 Qb6 a3 c4 Nbd2', shapes: '',
       quiz: { ask: 'Dámské křídlo je zavřené a pole b3 je slabé. Kam s jezdcem c6?', ok: ['Na5'], a: '…Na5 a dál na b3. Jezdec na b3 ochromí bílý vývoj: střelec c1 a věž a1 se těžko dostanou do hry.', shapes: 'Gc6a5,Ga5b3,Yb3' }, txt: '' }
   ] },
-  w1d3: { op: 'fr', title: 'Zlom …f6 a slabý pěšec e6', steps: [
+  w1d3: { op: 'fr', title: 'Úder …f6 a slabý pěšec e6', steps: [
     { ref: ['fr', 5] },
     { t: 'Po výměně na f6', moves: 'e4 e6 d4 d5 Nd2 Nf6 e5 Nfd7 Bd3 c5 c3 Nc6 Ne2 cxd4 cxd4 f6 exf6 Nxf6', shapes: 'Ye6,Ye5,Ye4,Gf6e4',
-      txt: 'Po …f6 a výměně má černý volné figury, otevřený sloupec f a dvě silná pole e4 a e5. Pěšec e6 zůstal opožděný a bílý na něj bude mířit. Za tuhle slabinu černý dostává aktivitu. Plán: …Bd6, …Qc7, rošáda a pak zlom …e5, který slabinu odstraní.' },
+      txt: 'Po …f6 a výměně má černý volné figury, otevřený sloupec f a dvě silná pole e4 a e5. Pěšec e6 zůstal opožděný a bílý na něj bude mířit. Za tuhle slabinu černý dostává aktivitu. Plán: …Bd6, …Qc7, rošáda a pak úder …e5, který slabinu odstraní.' },
     { t: 'Otázka: kam se střelcem f8?', moves: 'e4 e6 d4 d5 Nd2 Nf6 e5 Nfd7 Bd3 c5 c3 Nc6 Ne2 cxd4 cxd4 f6 exf6 Nxf6 Nf3', shapes: '',
       quiz: { ask: 'Kam se střelcem f8, aby hlídal pole e5 a mířil na bílého krále?', ok: ['Bd6'], a: '…Bd6. Střelec hlídá e5 a míří na h2. S dámou na c7 vznikne baterie proti h2 a bílý bude mít s rošádou starosti.', shapes: 'Gf8d6,Gd6h2,Ye5' }, txt: '' },
     { t: 'Kdy …f6 nehrát', moves: 'e4 e6 d4 d5 Nc3 Nf6 e5 Nfd7 f4 c5 Nf3 Nc6 Be3', shapes: 'Rf4e5,Rd1h5,Ye6',
-      txt: 'Když bílý drží e5 pěšcem f4, zlom …f6 často jen otevře pozici proti vlastnímu králi: po exf6 bílý bere na e6 nebo dá šach z h5. Pravidlo: …f6 hraj, když je e5 podepřený jen figurami a tvůj král je v bezpečí.' }
+      txt: 'Když bílý drží e5 pěšcem f4, úder …f6 často jen otevře pozici proti vlastnímu králi: po exf6 bílý bere na e6 nebo dá šach z h5. Pravidlo: …f6 hraj, když je e5 podepřený jen figurami a tvůj král je v bezpečí.' }
   ] },
   w1d4: { op: 'fr', title: 'Špatný střelec c8', steps: [
     { ref: ['fr', 6] },
@@ -48,9 +48,9 @@ window.LESSONS = {
   ] },
   w2d3: { op: 'fr', title: 'Burnova varianta: pevnost a dva střelci', steps: [
     { t: 'Černý vzdá centrum', moves: 'e4 e6 d4 d5 Nc3 Nf6 Bg5 dxe4 Nxe4 Be7 Bxf6 Bxf6', shapes: 'Yf6,Gc7c5,Gb7b6',
-      txt: 'V Burnově variantě černý vezme na e4 a centrum přenechá bílému. Za to dostane pevnou pozici bez slabin a dvojici střelců. Plán je jednoduchý: …Nd7, rošáda a pak zlom …c5 nebo …e5. Bělopolný střelec jde přes b6 na b7.' },
+      txt: 'V Burnově variantě černý vezme na e4 a centrum přenechá bílému. Za to dostane pevnou pozici bez slabin a dvojici střelců. Plán je jednoduchý: …Nd7, rošáda a pak úder …c5 nebo …e5. Bělopolný střelec jde přes b6 na b7.' },
     { t: 'Otázka: jak se vyvinout?', moves: 'e4 e6 d4 d5 Nc3 Nf6 Bg5 dxe4 Nxe4 Be7 Bxf6 Bxf6 Nf3', shapes: '',
-      quiz: { ask: 'Jezdec b8 a král ještě stojí. Zahraj přirozený tah podle plánu.', ok: ['Nd7', 'O-O', 'b6'], a: '…Nd7 a …O-O, pak …c5 nebo …e5. Jezdec na d7 oba zlomy podpoří. Pozice je pevná a bílý nemá do čeho útočit.', shapes: 'Gb8d7,Gc7c5,Ge6e5' }, txt: '' },
+      quiz: { ask: 'Jezdec b8 a král ještě stojí. Zahraj přirozený tah podle plánu.', ok: ['Nd7', 'O-O', 'b6'], a: '…Nd7 a …O-O, pak …c5 nebo …e5. Jezdec na d7 oba údery podpoří. Pozice je pevná a bílý nemá do čeho útočit.', shapes: 'Gb8d7,Gc7c5,Ge6e5' }, txt: '' },
     { t: 'Střelec na dlouhou diagonálu', moves: 'e4 e6 d4 d5 Nc3 Nf6 Bg5 dxe4 Nxe4 Be7 Bxf6 Bxf6 Nf3 Nd7 Qd2 O-O O-O-O b6', shapes: 'Gc8b7,Gb7e4,Gc7c5,Rh2h4',
       txt: 'Po …b6 a …Bb7 míří střelec přes celou šachovnici na e4 a na bílého krále. Bílý rošoval dlouze a bude útočit pěšci h a g. Černý odpoví …c5 a otevřením sloupce c. Dvojice střelců je černého trumf, hlavně ve chvíli, kdy se pozice otevře.' }
   ] },
@@ -88,11 +88,11 @@ window.LESSONS = {
 const T = (moves, ok, why, side) => ({ moves, ok, why, side: side || 'b' });
 window.LESSON_EXTRA = {
   w1d1: { practice: { moves: 'e4 e6 d4 d5 e5 c5 c3 Nc6 Nf3 Qb6 Be2 cxd4 cxd4 Nh6', side: 'b', text: 'Plán: jezdec přes h6 na f5 a tlak na d4.' },
-    test: [T('e4 e6 d4 d5 e5', ['c5'], 'Útok na základnu řetězu d4.'), T('e4 e6 d4 d5 e5 c5 c3 Nc6 Nf3 Qb6 Be2 cxd4 cxd4', ['Nh6', 'Nge7'], 'Jezdec míří na f5 a tlačí na d4.')] },
+    test: [T('e4 e6 d4 d5 e5', ['c5'], 'Útok na základnu řetězce d4.'), T('e4 e6 d4 d5 e5 c5 c3 Nc6 Nf3 Qb6 Be2 cxd4 cxd4', ['Nh6', 'Nge7'], 'Jezdec míří na f5 a tlačí na d4.')] },
   w1d2: { practice: { moves: 'e4 e6 d4 d5 e5 c5 c3 Nc6 Nf3 Qb6 Bd3 cxd4 cxd4 Bd7 O-O Nxd4 Nxd4 Qxd4 Nc3 a6', side: 'b', text: 'Máš pěšce navíc, bílý má vývoj. Dovyvíjej se a uhlídej krále.' },
     test: [T('e4 e6 d4 d5 e5 c5 c3 Nc6 Nf3 Qb6 Bd3 cxd4 cxd4', ['Bd7'], 'Nejdřív zablokovat šach Bb5+, pak teprve brát na d4.'), T('e4 e6 d4 d5 e5 c5 c3 Nc6 Nf3 Qb6 a3', ['c4', 'Nh6', 'Bd7'], '…c4 uzavře dámské křídlo dřív, než bílý zahraje b4.')] },
-  w1d3: { practice: { moves: 'e4 e6 d4 d5 Nd2 Nf6 e5 Nfd7 Bd3 c5 c3 Nc6 Ne2 cxd4 cxd4 f6 exf6 Nxf6 Nf3 Bd6 O-O Qc7', side: 'b', text: 'Po zlomu …f6: aktivní figury za slabý pěšec e6. Připrav …e5.' },
-    test: [T('e4 e6 d4 d5 Nd2 Nf6 e5 Nfd7 Bd3 c5 c3 Nc6 Ne2 cxd4 cxd4', ['f6'], '…f6 podkopá hlavu řetězu, dokud e5 drží jen figury.'), T('e4 e6 d4 d5 Nd2 Nf6 e5 Nfd7 Bd3 c5 c3 Nc6 Ne2 cxd4 cxd4 f6 exf6 Nxf6 Nf3', ['Bd6', 'Bb4+'], 'Střelec na d6 hlídá pole e5 a míří na h2.')] },
+  w1d3: { practice: { moves: 'e4 e6 d4 d5 Nd2 Nf6 e5 Nfd7 Bd3 c5 c3 Nc6 Ne2 cxd4 cxd4 f6 exf6 Nxf6 Nf3 Bd6 O-O Qc7', side: 'b', text: 'Po úderu …f6: aktivní figury za slabý pěšec e6. Připrav …e5.' },
+    test: [T('e4 e6 d4 d5 Nd2 Nf6 e5 Nfd7 Bd3 c5 c3 Nc6 Ne2 cxd4 cxd4', ['f6'], '…f6 podkopá hlavu řetězce, dokud e5 drží jen figury.'), T('e4 e6 d4 d5 Nd2 Nf6 e5 Nfd7 Bd3 c5 c3 Nc6 Ne2 cxd4 cxd4 f6 exf6 Nxf6 Nf3', ['Bd6', 'Bb4+'], 'Střelec na d6 hlídá pole e5 a míří na h2.')] },
   w1d4: { practice: { moves: 'e4 e6 d4 d5 e5 c5 c3 Nc6 Nf3 Bd7 Be2 Nge7', side: 'b', text: 'Klidná sestava s …Bd7 a …Nge7. Vyřeš špatného střelce.' },
     test: [T('e4 e6 d4 d5 e5 c5 c3 Nc6 Nf3 Qb6 Bd3 cxd4 cxd4 Bd7 O-O Nxd4 Nxd4 Qxd4 Nc3', ['a6'], '…a6 bere jezdci pole b5. Pěšec navíc zůstává.'), T('e4 e6 d4 d5 e5 c5 c3 Nc6 Nf3 Qb6 a3 c4 Nbd2', ['Na5', 'Nh6'], 'Jezdec míří přes a5 na slabé pole b3.')] },
   w2d1: { practice: { moves: 'e4 e6 d4 d5 Nc3 Nf6 e5 Nfd7 f4 c5 Nf3 Nc6 Be3 cxd4 Nxd4 Bc5 Qd2 O-O O-O-O a6', side: 'b', text: 'Opačné rošády. Útoč rychleji než bílý.' },
@@ -100,7 +100,7 @@ window.LESSON_EXTRA = {
   w2d2: { practice: { moves: 'e4 e6 d4 d5 Nc3 Nf6 e5 Nfd7 Nf3 c5 dxc5 Nc6 Bf4 Bxc5 Bd3 f6 exf6 Nxf6 O-O O-O', side: 'b', text: 'Aktivní figury za slabý pěšec e6. Hraj na …e5.' },
     test: [T('e4 e6 d4 d5 Nc3 Nf6 e5 Nfd7 Nf3 c5 dxc5 Nc6 Bf4 Bxc5 Bd3', ['f6', 'a6', 'h6'], 'Nerošuj: po …O-O přijde Bxh7+.'), T('e4 e6 d4 d5 Nc3 Nf6 e5 Nfd7 Nce2 c5 c3 Nc6 f4', ['Qb6', 'cxd4', 'b5', 'Be7'], 'Tlak na d4 a b2.')] },
   w2d3: { practice: { moves: 'e4 e6 d4 d5 Nc3 Nf6 Bg5 dxe4 Nxe4 Be7 Bxf6 Bxf6 Nf3 Nd7 Qd2 O-O O-O-O b6', side: 'b', text: 'Burnova varianta: …Bb7, …c5 a dva střelci proti bílému útoku.' },
-    test: [T('e4 e6 d4 d5 Nc3 Nf6 Bg5', ['dxe4', 'Be7', 'Bb4'], 'Burnova …dxe4 nebo klasické …Be7.'), T('e4 e6 d4 d5 Nc3 Nf6 Bg5 dxe4 Nxe4 Be7 Bxf6 Bxf6 Nf3', ['Nd7', 'O-O', 'b6'], 'Vývoj a zlom …c5.')] },
+    test: [T('e4 e6 d4 d5 Nc3 Nf6 Bg5', ['dxe4', 'Be7', 'Bb4'], 'Burnova …dxe4 nebo klasické …Be7.'), T('e4 e6 d4 d5 Nc3 Nf6 Bg5 dxe4 Nxe4 Be7 Bxf6 Bxf6 Nf3', ['Nd7', 'O-O', 'b6'], 'Vývoj a úder …c5.')] },
   w2d4: { practice: { moves: 'e4 e6 d4 d5 Nd2 Nf6 e5 Nfd7 Bd3 c5 c3 Nc6 Ngf3 Qb6 O-O cxd4 cxd4 Nxd4 Nxd4 Qxd4 Nf3 Qb6', side: 'b', text: 'Pěšec navíc v gambitu. Vývoj, rošáda a žádné zbytečné otevírání.' },
     test: [T('e4 e6 d4 d5 Nd2 Nf6 e5 Nfd7 f4 c5 c3 Nc6 Ndf3 Qb6 g3 cxd4 cxd4', ['Bb4+'], 'Šach proti králi v centru.'), T('e4 e6 d4 d5 e5 c5 c3 Nc6 Nf3 Qb6 Bd3 cxd4 cxd4 Nxd4 Nxd4 Qxd4', ['Bb5+'], 'Odkrytý útok na dámu: proto černý hraje nejdřív …Bd7.', 'w')] },
   w3d1: { practice: { moves: 'e4 e6 d4 d5 Nc3 Nf6 e5 Nfd7 Nf3 c5 dxc5 Nc6 Bf4 Bxc5 Bd3 f6', side: 'b', text: 'Správně jsi nezarošoval. Dohraj pozici po …f6.' },
