@@ -8,7 +8,7 @@ self.addEventListener('fetch', e => {
   if (r.method !== 'GET' || u.protocol !== 'https:') return;
   if (/generativelanguage|lichess\.(org|ovh)/.test(u.host)) return; /* live data never from cache */
   if (r.mode === 'navigate') {
-    e.respondWith(fetch(r).then(res => { const c = res.clone(); caches.open(CACHE).then(x => x.put(r, c)); return res; }).catch(() => caches.match(r, { ignoreSearch: true }).then(x => x || caches.match('./'))));
+    e.respondWith(fetch(r.url, { cache: 'no-cache', credentials: 'same-origin' }).then(res => { const c = res.clone(); caches.open(CACHE).then(x => x.put(r, c)); return res; }).catch(() => caches.match(r, { ignoreSearch: true }).then(x => x || caches.match('./'))));
     return;
   }
   e.respondWith(caches.open(CACHE).then(async c => {
