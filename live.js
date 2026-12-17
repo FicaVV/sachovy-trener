@@ -12,7 +12,7 @@ const addUsage = s => LS('live-usage', JSON.stringify({ d: today(), s: usage() +
 
 /* ---------- UI ---------- */
 const panel = document.createElement('div'); panel.className = 'live card';
-panel.innerHTML = '<h3>Živý trenér <small class="lst">hlasový rozhovor · verze 11</small></h3>' +
+panel.innerHTML = '<h3>Živý trenér <small class="lst">hlasový rozhovor · verze 12</small></h3>' +
   '<div class="lkey"><p class="small muted" style="margin:0 0 6px">Potřebuje bezplatný klíč z <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>. Bez platební karty tě nic nestojí: po vyčerpání denního limitu se trenér jen pozastaví do zítřka. Klíč zůstane jen v tomto prohlížeči.</p>' +
   '<div class="in"><input type="password" class="kin" placeholder="Vlož API klíč (AIza… nebo AQ.…)" aria-label="API klíč Google AI Studio" autocomplete="off"><button class="btn ksave">Uložit</button></div></div>' +
   '<div class="lrun" hidden><div class="row"><button class="btn pri lgo">🎙︎ Začít mluvit</button><button class="btn lmute" hidden>Ztlumit mikrofon</button><button class="btn lwarm" title="Desetiminutová lekce s trenérem">🏋️ Rozcvička</button><button class="btn lkeych">Změnit klíč</button><button class="btn lqr">📱 Klíč do mobilu</button></div>' +
@@ -178,9 +178,9 @@ const EVQ = [];
 const coachTalking = () => S.modelTurn || (S.ctxOut && S.playAt > S.ctxOut.currentTime + 0.05);
 function flushEvents() {
   if (!EVQ.length || !S.ws || !S.ready || coachTalking()) return;
-  const react = EVQ.some(e => e.react), txt = EVQ.map(e => e.text).join(' Potom: ');
+  const react = EVQ.some(e => e.react), EVQ_ctxOnly = EVQ.every(e => e.ctx), txt = EVQ.map(e => e.text).join(' Potom: ');
   EVQ.length = 0;
-  send({ realtimeInput: { text: (react ? '[Událost ve hře] ' : '[Událost ve hře, nemusíš reagovat] ') + txt } });
+  send({ realtimeInput: { text: (react ? '[Událost ve hře] ' : EVQ_ctxOnly ? '[Informace z aplikace, nemusíš reagovat, pokud žák nemluví] ' : '[Událost ve hře, nemusíš reagovat] ') + txt } });
 }
 setInterval(flushEvents, 250);
 window.LIVE = { event(text, react) { if (!S.ws || !S.ready) return; EVQ.push({ text, react }); while (EVQ.length > 4) EVQ.shift(); flushEvents(); }, talking: () => !!(S.ws && S.ready && coachTalking()), ready: () => !!(S.ws && S.ready),
@@ -204,7 +204,9 @@ async function pickModel(key) {
 function send(o) { if (S.ws && S.ws.readyState === 1) S.ws.send(JSON.stringify(o)); }
 function pushContext(note) {
   const c = ctxNow(); if (!c || !S.ready) return;
-  send({ realtimeInput: { text: '[Informace z aplikace, nemusíš reagovat, pokud žák nemluví] ' + note + ' Aktuální tahy: ' + (c.moves || '(výchozí pozice)') + '.' } });
+  /* queued like game events, so the coach is never cut off mid-sentence; only the newest position note is kept */
+  for (let i = EVQ.length - 1; i >= 0; i--) if (EVQ[i].ctx) EVQ.splice(i, 1);
+  EVQ.push({ text: note + ' Aktuální tahy: ' + (c.moves || '(výchozí pozice)') + '.', react: false, ctx: true }); flushEvents();
 }
 function watchBoard() {
   const c = ctxNow(); if (!c) return;
@@ -361,6 +363,7 @@ const WARM = '[Rozcvička] Žák chce desetiminutovou hlasovou rozcvičku. Veď 
   '1) MYŠLENKA ZAHÁJENÍ: zavolej open_section s myslenky, pak get_position, a polož žákovi otázku k té pozici (odpověď neprozrazuj; žák může tah zahrát na šachovnici). Po odpovědi krátce vysvětli plán a nakresli ho. ' +
   '2) HÁDANKA: open_section s hadanka, get_position, nech žáka hledat, napovídej jen otázkami. ' +
   '3) KONCOVKA: open_section s koncovka, get_position, řekni jednou dvěma větami hlavní techniku a nech ho hrát, průběžně komentuj. ' +
+  'DŮLEŽITÉ: každou část dokonči. Když žák odpoví nebo zahraje tah, nejdřív v klidu domluv vysvětlení (proč je tah dobrý nebo špatný, jaký je plán) a pak se zeptej, jestli může pokračovat. open_section k další části volej až po jeho souhlasu, nikdy uprostřed vysvětlování. ' +
   'Mezi částmi krátce shrň, co si má zapamatovat. Na konci dej jedno doporučení na zítra. Teď žáka krátce pozdrav a začni první částí.';
 $('.lwarm').onclick = () => {
   if (S.ws && S.ready) { send({ realtimeInput: { text: WARM } }); return; }
