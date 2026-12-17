@@ -586,15 +586,25 @@ function renderIdeas() {
 }
 function renderGuide() {
   const g = S.op.guide;
-  const sec2 = (t, arr) => arr && arr.length ? '<h3 style="margin-top:14px">' + t + '</h3><ul class="ideas">' + arr.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>' : '';
+  const GP = (window.GUIDE_POS || {})[S.op.id] || {};
+  const sec2 = (t, arr, k) => arr && arr.length ? '<h3 style="margin-top:14px">' + t + '</h3><ul class="ideas gpl">' + arr.map((x, i) => { const key = k + ':' + i, on = S.plan && S.plan.i === key;
+    return '<li' + (on ? ' class="on"' : '') + '>' + esc(x) + (GP[key] ? ' <button class="btn sm" data-gp="' + key + '">' + (on ? 'Na šachovnici ✓' : 'Ukázat') + '</button>' : '') + '</li>'; }).join('') + '</ul>' : '';
   $('#oPane').innerHTML = '<p style="margin-top:0">' + esc(S.op.intro) + '</p><h3>Pěšcová struktura</h3><p>' + esc(g.structure) + '</p><h3 style="margin-top:14px">Plány</h3>' +
     g.plans.map((p, i) => '<div class="plan' + (S.plan && S.plan.i === i ? ' on' : '') + '"><b>' + esc(p.t) + '</b><p style="margin:4px 0 6px">' + esc(p.txt) + '</p><button class="btn sm" data-plan="' + i + '">Ukázat na šachovnici</button></div>').join('') +
-    sec2('Typické manévry', g.maneuvers) + sec2('Taktické motivy', g.tactics) + sec2('Typické koncovky', g.endgames) + sec2('Časté chyby na tvé úrovni', g.mistakes) +
+    sec2('Typické manévry', g.maneuvers, 'maneuvers') + sec2('Taktické motivy', g.tactics, 'tactics') + sec2('Typické koncovky', g.endgames, 'endgames') + sec2('Časté chyby na tvé úrovni', g.mistakes, 'mistakes') +
     '<div class="row" style="margin-top:12px"><button class="btn pri" id="oQuiz">Vyzkoušej mě z plánů</button><button class="btn" id="oBack">Zpět na repertoár</button></div>';
   $('#oPane').querySelectorAll('[data-plan]').forEach(b => b.onclick = () => {
     const i = +b.dataset.plan, p = g.plans[i], r = playMoves(p.moves), lm = r.list[r.list.length - 1];
     S.plan = { i, pos: r.pos, shapes: parseShapeList(p.shapes), last: lm ? lm.move : null, text: r.list.map((x, k) => plain(k + 1, C.san(x.before, x.move))).join(' ') };
     renderOpen();
+  });
+  $('#oPane').querySelectorAll('[data-gp]').forEach(b => b.onclick = () => {
+    const key = b.dataset.gp, d = GP[key], [k, i] = key.split(':'), txt = (g[k] || [])[+i] || '';
+    const r = d.fen ? { pos: C.fromFen(d.fen), list: [] } : playMoves(d.moves), lm = r.list[r.list.length - 1];
+    S.plan = { i: key, pos: r.pos, shapes: parseShapeList(d.shapes), last: lm ? lm.move : null, text: (r.list.length ? r.list.map((x, k2) => plain(k2 + 1, C.san(x.before, x.move))).join(' ') : 'pozice ' + d.fen) + ' · ' + txt };
+    const y = b.getBoundingClientRect().top; renderOpen();
+    const nb = $('#oPane [data-gp="' + key + '"]'); if (nb) window.scrollBy(0, nb.getBoundingClientRect().top - y);
+    if (innerWidth < 900) { const bd = document.querySelector('#v-zahajeni .board'); if (bd) bd.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
   });
   $('#oQuiz').onclick = () => tutor.ask('Vyzkoušej mě: polož mi jednu otázku k plánům a idejím tohoto zahájení v pozici na šachovnici. Neprozrazuj odpověď a počkej, co odpovím.', 'Vyzkoušej mě z plánů', 'quiz');
   $('#oBack').onclick = renderList;
