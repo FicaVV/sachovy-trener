@@ -37,7 +37,7 @@ const unsolved = () => mine().map((p, i) => i).filter(i => !TP().solved[mine()[i
 async function loadMine(k) {
   const L = mine(); if (!L.length) { S.pos = null; return render(); }
   if (k == null) { const u = unsolved(); if (!u.length) { S.allDone = true; S.pos = null; return render(); } k = u[0]; }
-  S.allDone = false; S.k = (k + L.length) % L.length; const p = L[S.k];
+  S.allDone = false; S.ref = null; S.k = (k + L.length) % L.length; const p = L[S.k];
   S.pos = S.start = C.fromFen(p.fen.split(' ').length === 4 ? p.fen + ' 0 1' : p.fen); S.done = false; S.best = null; S.cls = ''; S.last = null; S.shapes = []; S.tries = 0;
   S.msg = 'Pozice z tvé partie (' + (p.date || '?') + ', ' + (p.opening || '').split(':')[0] + '). Zahrál jsi ' + p.played + ' a hodnocení kleslo z ' + (p.before / 100).toFixed(1) + ' na ' + (p.after / 100).toFixed(1) + '. Najdi lepší tah.';
   render();
@@ -47,7 +47,7 @@ async function loadMine(k) {
 }
 async function mineMove(m) {
   const p = mine()[S.k], san = C.san(S.pos, m);
-  if (san.replace(/[+#]/g, '') === p.played.replace(/[+#]/g, '')) { board.shake(); S.cls = 'fb-no'; S.msg = 'Tohle je tah z partie, který byl chybou. Hledej jiný.'; return render(); }
+  if (san.replace(/[+#]/g, '') === p.played.replace(/[+#]/g, '')) { S.tries++; return refute(S.pos, m, null, 'Tohle je tah z tvé partie, který byl chybou.'); }
   if (!S.best) { S.cls = ''; S.msg = 'Stockfish ještě počítá nebo se nenačetl, tah zatím nejde ověřit. Zkus to za chvilku.'; return render(); }
   S.busy = true; S.msg = 'Ověřuji…'; render();
   const r = await window.Engine.analyse(C.apply(S.pos, m), { depth: 13 });
@@ -58,7 +58,7 @@ async function mineMove(m) {
     S.done = true; S.cls = 'fb-ok'; S.last = m; S.pos = C.apply(S.pos, m);
     S.msg = 'Správně! ' + (C.toUci(m) === S.best.uci ? '' : 'Stockfish preferuje ' + bestSan + ', ale tvůj tah je skoro stejně dobrý.');
     TP().solved[p.fen] = A.todayKey(); TP().stats.n++; if (!S.tries) TP().stats.ok++; countToday();
-  } else { S.tries++; board.shake(); S.cls = 'fb-no'; S.msg = 'Tah ' + san + ' je slabší o ' + ((S.best.score - v) / 100).toFixed(1) + ' pěšce. Zkus to znovu nebo si ukaž řešení.'; }
+  } else { S.tries++; return refute(S.pos, m, r, 'Tah ' + san + ' je slabší o ' + ((S.best.score - v) / 100).toFixed(1) + ' pěšce.'); }
   render();
 }
 
@@ -86,7 +86,7 @@ async function fetchLi() {
   if (!pos) { pos = C.start(); for (const s of (data.game.pgn || '').split(' ').filter(Boolean)) { const m = C.parseSan(pos, s); if (!m) break; pos = C.apply(pos, m); } }
   let last = null;
   if (data.puzzle.lastMove) { /* show the opponent's last move as an arrow-less highlight */ last = { from: C.sqIdx(data.puzzle.lastMove.slice(0, 2)), to: C.sqIdx(data.puzzle.lastMove.slice(2, 4)) }; }
-  S.li = { id: data.puzzle.id, rating: data.puzzle.rating, themes: data.puzzle.themes || [], sol: data.puzzle.solution || [], angle, game: data.game };
+  S.ref = null; S.li = { id: data.puzzle.id, rating: data.puzzle.rating, themes: data.puzzle.themes || [], sol: data.puzzle.solution || [], angle, game: data.game };
   S.pos = S.start = pos; S.sol = 0; S.fail = false; S.done = false; S.cls = ''; S.last = last; S.shapes = []; S.side = pos.turn;
   S.msg = (pos.turn === 'w' ? 'Bílý' : 'Černý') + ' na tahu. Najdi nejlepší pokračování' + (S.li.sol.length > 1 ? ' (' + Math.ceil(S.li.sol.length / 2) + ' tahy)' : '') + '.';
   t.seen[S.li.id] = 1; A.save(); render();
@@ -105,10 +105,56 @@ async function liMove(m) {
     if (S.sol >= L.sol.length) return liFinish();
     S.cls = ''; S.msg = 'Soupeř odpověděl ' + rs + '. Najdi další tah.'; return render();
   }
-  board.shake();
-  markFail();
-  S.cls = 'fb-no'; S.msg = C.san(S.pos, m) + ' není řešení. Zkus to znovu, nebo si ukaž řešení. Úloha se už počítá jako nevyřešená.'; render();
+  /* not the puzzle's move: check with Stockfish whether it is just as good, otherwise show the refutation */
+  const before = S.pos, san = C.san(before, m);
+  if (window.Engine.status.kind === 'stockfish') {
+    S.busy = true; S.cls = ''; S.msg = 'Ověřuji tah ' + san + '…'; render();
+    const r0 = await window.Engine.analyse(before, { depth: 14 }), r1 = await window.Engine.analyse(C.apply(before, m), { depth: 14 });
+    S.busy = false;
+    const best = r0.lines[0] ? r0.lines[0].score : 0, mine = r1.terminal === 'mate' ? 100000 : r1.terminal === 'stalemate' ? 0 : -(r1.lines[0] ? r1.lines[0].score : 0);
+    if (best - mine <= 60 && mine >= 200) { S.cls = ''; S.msg = san + ' je taky silný tah! Úloha ale má jedno konkrétní řešení, zkus najít ještě silnější nebo přímočařejší.'; return render(); }
+    markFail(); return refute(before, m, r1, san + ' není řešení. Úloha se už počítá jako nevyřešená.');
+  }
+  board.shake(); markFail();
+  S.cls = 'fb-no'; S.msg = san + ' není řešení. Bez Stockfishe ti nemůžu ukázat proč. Zkus to znovu, nebo si ukaž řešení.'; render();
 }
+/* what does the piece that just moved attack? (opponent to move again in a flipped copy of the position) */
+function threat(pos, sq) {
+  try {
+    const f = C.fen(pos).split(' '); f[1] = f[1] === 'w' ? 'b' : 'w'; f[3] = '-';
+    const q = C.fromFen(f.slice(0, 4).join(' ') + ' 0 1'), V = { P: 1, N: 3, B: 3, R: 5, Q: 9, K: 100 };
+    const hit = C.legal(q).filter(x => x.from === sq && q.b[x.to]).map(x => q.b[x.to]).sort((a, b) => V[b[1]] - V[a[1]]);
+    if (hit.length > 1) return 'a napadá ' + hit.slice(0, 2).map(x => NAMEP[x[1]]).join(' i ') + ' najednou';
+    if (hit.length) return 'a napadá ' + NAMEP[hit[0][1]];
+  } catch (e) {}
+  return 'tichým tahem, který chystá hrozbu';
+}
+/* wrong move: play it on the board and show how the opponent refutes it */
+const NAMEP = { P: 'pěšce', N: 'jezdce', B: 'střelce', R: 'věž', Q: 'dámu', K: 'krále' };
+async function refute(before, m, r, head) {
+  const after = C.apply(before, m), san = C.san(before, m);
+  S.busy = true; S.pos = after; S.last = m; S.shapes = []; S.cls = 'fb-no'; S.msg = head + ' Hledám, jak ho soupeř vyvrátí…'; render();
+  if (!r || !r.lines || !r.lines[0]) { try { r = await window.Engine.analyse(after, { depth: 14 }); } catch (e) { r = null; } }
+  S.busy = false;
+  if (!r || !r.lines || !r.lines[0] || !r.lines[0].pv || !r.lines[0].pv.length) { S.ref = { before, after, m, san, sans: [], moves: [], i: 0 }; S.msg = head + ' Vyvrácení teď nejde spočítat (Stockfish se nenačetl).'; return render(); }
+  const moves = [], sans = []; let q = after;
+  for (const u of r.lines[0].pv.slice(0, 7)) { const mm = C.fromUci(q, u); if (!mm) break; moves.push({ m: mm, before: q }); sans.push(C.san(q, mm)); q = C.apply(q, mm); }
+  const rep = moves[0], rp = rep ? after.b[rep.m.from] : null, cap = rep ? after.b[rep.m.to] : null;
+  const repAfter = rep ? C.apply(after, rep.m) : null;
+  const why = !rep ? '' : !C.legal(repAfter).length && C.inCheck(repAfter, repAfter.turn) ? 'a dává mat' : C.inCheck(repAfter, repAfter.turn) ? 'se šachem' : cap ? 'a bere ' + (NAMEP[cap[1]] || 'figuru') : threat(repAfter, rep.m.to);
+  const sc = -r.lines[0].score, ev = Math.abs(sc) >= 90000 ? (sc > 0 ? 'mat pro tebe' : 'soupeř dá mat') : (sc > 0 ? '+' : '') + (sc / 100).toFixed(1);
+  S.ref = { before, after, m, san, sans, moves, i: 0 };
+  S.shapes = rep ? [{ type: 'arrow', from: rep.m.from, to: rep.m.to, color: 'r' }] : [];
+  S.msg = head + ' Soupeř odpoví ' + sans[0] + ' ' + why + '. Hodnocení po tvém tahu: ' + ev + '. Pokračování: ' + sans.join(' ') + '.';
+  render();
+}
+function refStep() {
+  const R = S.ref; if (!R || R.i >= R.moves.length) return;
+  const x = R.moves[R.i]; S.pos = C.apply(x.before, x.m); S.last = x.m; R.i++;
+  const nx = R.moves[R.i]; S.shapes = nx ? [{ type: 'arrow', from: nx.m.from, to: nx.m.to, color: R.i % 2 ? 'b' : 'r' }] : [];
+  render();
+}
+function refBack() { const R = S.ref; if (!R) return; S.pos = R.before; S.last = null; S.shapes = []; S.ref = null; S.cls = ''; S.msg = 'Zkus jiný tah.'; render(); }
 function markFail() { if (S.fail) return; S.fail = true; TP().stats.n++; countToday(); submit(false); }
 function liFinish() {
   S.done = true; const t = TP();
@@ -122,7 +168,7 @@ async function submit(win) {
   try { await fetch('https://lichess.org/api/puzzle/batch/' + encodeURIComponent(S.li.angle), { method: 'POST', headers: { Authorization: 'Bearer ' + k, 'Content-Type': 'application/json' }, body: JSON.stringify({ solutions: [{ id: S.li.id, win, rated: true }] }) }); } catch (e) {}
 }
 function showLi() {
-  if (!S.li) return; markFail();
+  if (!S.li) return; if (S.ref) refBack(); markFail();
   let p = S.pos; const sh = [];
   for (let i = S.sol; i < S.li.sol.length; i++) { const m = C.fromUci(p, S.li.sol[i]); if (!m) break; if (i === S.sol) sh.push({ type: 'arrow', from: m.from, to: m.to, color: 'g' }); p = C.apply(p, m); }
   let q = S.pos; const sans = []; for (let i = S.sol; i < S.li.sol.length; i++) { const m = C.fromUci(q, S.li.sol[i]); if (!m) break; sans.push(C.san(q, m)); q = C.apply(q, m); }
@@ -131,14 +177,19 @@ function showLi() {
 
 /* ---------- common ---------- */
 function onMove(m) {
-  if (S.busy || S.done || !S.pos) return;
+  if (S.busy || S.done || !S.pos || S.ref) return;
   if (S.mode === 'mine') mineMove(m); else if (S.li) liMove(m);
 }
 function setMode(m) {
   S.mode = m; sec.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
-  S.pos = null; S.li = null; S.msg = ''; S.cls = '';
+  S.pos = null; S.li = null; S.ref = null; S.msg = ''; S.cls = '';
   if (m === 'mine') loadMine(); else fetchLi();
 }
+function refHtml() {
+  const R = S.ref; if (!R) return '';
+  return '<div class="row" style="margin:6px 0"><button class="btn pri" id="tkRetry">↶ Zkusit znovu</button>' + (R.i < R.moves.length ? '<button class="btn" id="tkStep">▶ Přehrát vyvrácení (' + (R.i + 1) + '/' + R.moves.length + ')</button>' : '') + '</div>';
+}
+function refWire() { const a = $('#tkRetry'); if (a) a.onclick = refBack; const b = $('#tkStep'); if (b) b.onclick = refStep; }
 function render() {
   const t = TP(), stats = t.stats.n ? Math.round(t.stats.ok / t.stats.n * 100) + ' % úspěšnost (' + t.stats.n + ')' : '';
   board.set({ pos: S.pos || C.start(), orient: S.pos ? (S.mode === 'li' ? S.side : S.start.turn) : 'w', last: S.last, shapes: S.shapes.concat(S.done && S.mode === 'mine' && S.best ? [{ type: 'arrow', from: C.sqIdx(S.best.uci.slice(0, 2)), to: C.sqIdx(S.best.uci.slice(2, 4)), color: 'g' }] : []), interactive: !!S.pos && !S.done && !S.busy });
@@ -152,9 +203,10 @@ function render() {
       $('#tkGoLi').onclick = () => setMode('li'); $('#tkAgain').onclick = () => { TP().solved = {}; A.save(); loadMine(); }; return; }
     const p = L[S.k];
     $('#tkPane').innerHTML = '<h3>Úlohy z mých partií</h3><p class="small muted">Nevyřešeno ' + u + ' z ' + L.length + '</p><p class="note ' + S.cls + '" style="font-weight:400">' + esc(S.msg) + '</p>' +
-      '<p class="small muted">' + (window.Engine.status.kind === 'stockfish' ? (S.best ? 'Stockfish připraven.' : 'Stockfish počítá…') : 'Stockfish se nenačetl, tahy nejde ověřit.') + '</p>' +
+      refHtml() + '<p class="small muted">' + (window.Engine.status.kind === 'stockfish' ? (S.best ? 'Stockfish připraven.' : 'Stockfish počítá…') : 'Stockfish se nenačetl, tahy nejde ověřit.') + '</p>' +
       '<div class="row"><button class="btn" id="tkShow"' + (S.best && !S.done ? '' : ' disabled') + '>Ukaž řešení</button><button class="btn pri" id="tkNext">Další ▶</button></div>' + daily;
-    $('#tkShow').onclick = () => { if (!S.best) return; S.done = true; S.cls = ''; const sans = []; let q = S.pos; for (const x of S.best.pv.slice(0, 5)) { const mm = C.fromUci(q, x); if (!mm) break; sans.push(C.san(q, mm)); q = C.apply(q, mm); } S.msg = 'Stockfish: ' + sans.join(' '); TP().stats.n++; countToday(); render(); };
+    $('#tkShow').onclick = () => { if (!S.best) return; if (S.ref) refBack(); S.done = true; S.cls = ''; const sans = []; let q = S.pos; for (const x of S.best.pv.slice(0, 5)) { const mm = C.fromUci(q, x); if (!mm) break; sans.push(C.san(q, mm)); q = C.apply(q, mm); } S.msg = 'Stockfish: ' + sans.join(' '); TP().stats.n++; countToday(); render(); };
+    refWire();
     $('#tkNext').onclick = () => { const u2 = unsolved().filter(i => i !== S.k); if (!u2.length) { S.allDone = !unsolved().length; if (S.allDone) { S.pos = null; return render(); } } loadMine(u2.find(i => i > S.k) != null ? u2.find(i => i > S.k) : u2[0]); };
     return;
   }
@@ -162,7 +214,7 @@ function render() {
   $('#tkPane').innerHTML = '<h3>Úlohy z Lichessu</h3>' +
     '<div class="row" style="gap:6px;flex-wrap:wrap"><label class="small">Téma <select id="tkAngle">' + (pa ? '<option value="">Podle plánu: ' + esc(TNAME[pa] || pa) + '</option>' : '') + THEMES.map(([k, n]) => '<option value="' + k + '"' + (t.angle === k ? ' selected' : '') + '>' + esc(n) + '</option>').join('') + '</select></label>' +
     '<label class="small">Obtížnost <select id="tkDiff">' + DIFF.map(([k, n]) => '<option value="' + k + '"' + ((t.diff || (tok() ? 'normal' : 'harder')) === k ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label></div>' +
-    (S.loading ? '<p class="note" style="font-weight:400">Načítám úlohu z Lichessu…</p>' : '<p class="note ' + S.cls + '" style="font-weight:400">' + esc(S.msg) + '</p>') +
+    (S.loading ? '<p class="note" style="font-weight:400">Načítám úlohu z Lichessu…</p>' : '<p class="note ' + S.cls + '" style="font-weight:400">' + esc(S.msg) + '</p>') + refHtml() +
     '<div class="row"><button class="btn" id="tkShow"' + (S.li && !S.done ? '' : ' disabled') + '>Ukaž řešení</button><button class="btn pri" id="tkNext">Další úloha ▶</button></div>' +
     (S.li ? '<p class="small muted">Úloha ' + esc(S.li.id) + ' · rating ' + S.li.rating + (S.done ? ' · ' + S.li.themes.slice(0, 4).map(x => esc(TNAME[x] || x)).join(', ') : '') + '</p>' : '') +
     daily +
@@ -174,6 +226,7 @@ function render() {
       '<label style="display:flex;gap:6px;align-items:center;margin-top:8px"><input type="checkbox" id="tkRated"' + (t.rated ? ' checked' : '') + (tok() ? '' : ' disabled') + '> Započítávat výsledky do mého puzzle ratingu na Lichessu</label></details>';
   $('#tkAngle').onchange = e => { t.angle = e.target.value || null; A.save(); fetchLi(); };
   $('#tkDiff').onchange = e => { t.diff = e.target.value; A.save(); fetchLi(); };
+  refWire();
   $('#tkShow').onclick = () => showLi();
   $('#tkNext').onclick = () => fetchLi();
   $('#tkRated').onchange = e => { t.rated = e.target.checked; A.save(); };

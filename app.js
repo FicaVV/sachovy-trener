@@ -42,7 +42,7 @@ let pieceImg = false; const redrawers = new Set();
 const SND = (() => {
   let ac = null;
   const ctx = () => { if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; } } if (ac.state === 'suspended') ac.resume(); return ac; };
-  const unlock = () => { if (P.sound === false) return; const a = ctx(); if (a && a.state !== 'running') a.resume().catch(() => {}); };
+  const unlock = () => { if (P.sound === false) return; const a = ctx(); if (!a) return; if (a.state !== 'running') a.resume().catch(() => {}); loadLi(a); };
   ['pointerdown', 'pointerup', 'touchend', 'keydown', 'click'].forEach(ev => document.addEventListener(ev, unlock, { capture: true, passive: true }));
   function knock(a, t, freq, vol, dur) {
     const n = Math.floor(a.sampleRate * dur), buf = a.createBuffer(1, n, a.sampleRate), d = buf.getChannelData(0);
@@ -55,11 +55,24 @@ const SND = (() => {
     og.gain.setValueAtTime(vol * 0.5, t); og.gain.exponentialRampToValueAtTime(0.001, t + dur); o.connect(og); og.connect(a.destination); o.start(t); o.stop(t + dur + 0.02);
   }
   function tone(a, t, freq, vol, dur) { const o = a.createOscillator(), g = a.createGain(); o.type = 'triangle'; o.frequency.value = freq; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + dur + 0.02); }
+  /* Lichess's own sounds are not freely licensed, so they are not copied into this repo:
+     the browser loads them straight from the lichess-org/lila repository when available. */
+  const LI = 'https://raw.githubusercontent.com/lichess-org/lila/master/public/sound/standard/', BUF = {}; let loading = null;
+  function loadLi(a) {
+    if (loading) return loading;
+    loading = Promise.all([['move', 'Move'], ['capture', 'Capture'], ['end', 'GenericNotify']].map(([k, f]) =>
+      fetch(LI + f + '.mp3').then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => new Promise((res, rej) => a.decodeAudioData(b, res, rej))).then(buf => { BUF[k] = buf; }).catch(() => {})));
+    return loading;
+  }
+  function sample(a, t, buf, vol) { const s = a.createBufferSource(), g = a.createGain(); s.buffer = buf; g.gain.value = vol; s.connect(g); g.connect(a.destination); s.start(t); }
   return {
     play(kind) {
       if (P.sound === false) return; const a = ctx(); if (!a) return;
       if (a.state !== 'running') { a.resume().then(() => this.play(kind)).catch(() => {}); return; }
+      loadLi(a);
       const t = a.currentTime + 0.01;
+      const k = kind === 'check' ? 'move' : kind;
+      if (BUF[k]) { sample(a, t, BUF[k], 1); if (kind === 'check') tone(a, t + 0.06, 880, 0.15, 0.18); if (kind === 'end' && BUF.move) sample(a, t, BUF.move, 1); return; }
       if (kind === 'capture') { knock(a, t, 1400, 2.2, 0.1); knock(a, t + 0.055, 850, 1.8, 0.12); }
       else knock(a, t, 1900, 1.8, 0.08);
       if (kind === 'check') tone(a, t + 0.06, 880, 0.25, 0.2);
