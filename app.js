@@ -42,7 +42,8 @@ let pieceImg = false; const redrawers = new Set();
 const SND = (() => {
   let ac = null;
   const ctx = () => { if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; } } if (ac.state === 'suspended') ac.resume(); return ac; };
-  document.addEventListener('pointerdown', () => { if (P.sound !== false) ctx(); }, { once: true, capture: true });
+  const unlock = () => { if (P.sound === false) return; const a = ctx(); if (a && a.state !== 'running') a.resume().catch(() => {}); };
+  ['pointerdown', 'pointerup', 'touchend', 'keydown', 'click'].forEach(ev => document.addEventListener(ev, unlock, { capture: true, passive: true }));
   function knock(a, t, freq, vol, dur) {
     const n = Math.floor(a.sampleRate * dur), buf = a.createBuffer(1, n, a.sampleRate), d = buf.getChannelData(0);
     for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 4);
@@ -56,14 +57,17 @@ const SND = (() => {
   function tone(a, t, freq, vol, dur) { const o = a.createOscillator(), g = a.createGain(); o.type = 'triangle'; o.frequency.value = freq; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + dur + 0.02); }
   return {
     play(kind) {
-      if (P.sound === false) return; const a = ctx(); if (!a || a.state !== 'running') return; const t = a.currentTime + 0.005;
-      if (kind === 'capture') { knock(a, t, 1500, 0.9, 0.09); knock(a, t + 0.055, 900, 0.7, 0.11); }
-      else knock(a, t, 2100, 0.7, 0.07);
-      if (kind === 'check') tone(a, t + 0.06, 880, 0.12, 0.18);
-      if (kind === 'end') { tone(a, t + 0.08, 660, 0.12, 0.25); tone(a, t + 0.3, 880, 0.12, 0.35); }
+      if (P.sound === false) return; const a = ctx(); if (!a) return;
+      if (a.state !== 'running') { a.resume().then(() => this.play(kind)).catch(() => {}); return; }
+      const t = a.currentTime + 0.01;
+      if (kind === 'capture') { knock(a, t, 1400, 2.2, 0.1); knock(a, t + 0.055, 850, 1.8, 0.12); }
+      else knock(a, t, 1900, 1.8, 0.08);
+      if (kind === 'check') tone(a, t + 0.06, 880, 0.25, 0.2);
+      if (kind === 'end') { tone(a, t + 0.08, 660, 0.25, 0.25); tone(a, t + 0.3, 880, 0.25, 0.35); }
     }
   };
 })();
+window.SND = SND;
 function moveSound(prev, pos, last) {
   try {
     const cnt = p => p.b.reduce((n, x) => n + (x ? 1 : 0), 0);
@@ -1021,4 +1025,4 @@ window.APP.render = render;
 window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); });
 document.addEventListener('DOMContentLoaded', () => { knownBadges = earned(); render(); });
 }
-{ const b = document.getElementById('sndBtn'); if (b) { const upd = () => { const on = window.APP.P.sound !== false; b.textContent = on ? '🔊' : '🔇'; b.classList.toggle('off', !on); b.setAttribute('aria-pressed', String(on)); }; upd(); b.onclick = () => { const P = window.APP.P; P.sound = P.sound === false; window.APP.save(); upd(); }; } }
+{ const b = document.getElementById('sndBtn'); if (b) { const upd = () => { const on = window.APP.P.sound !== false; b.textContent = on ? '🔊' : '🔇'; b.classList.toggle('off', !on); b.setAttribute('aria-pressed', String(on)); }; upd(); b.onclick = () => { const P = window.APP.P; P.sound = P.sound === false; window.APP.save(); upd(); if (P.sound !== false) window.SND.play('move'); }; } }
