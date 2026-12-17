@@ -71,6 +71,7 @@ const SND = (() => {
       if (a.state !== 'running') { a.resume().then(() => this.play(kind)).catch(() => {}); return; }
       loadLi(a);
       const t = a.currentTime + 0.01;
+      if (kind === 'error') { tone(a, t, 220, 0.22, 0.12); tone(a, t + 0.1, 165, 0.22, 0.2); return; }
       const k = kind === 'check' ? 'move' : kind;
       if (BUF[k]) { sample(a, t, BUF[k], 1); if (kind === 'check') tone(a, t + 0.06, 880, 0.15, 0.18); if (kind === 'end' && BUF.move) sample(a, t, BUF.move, 1); return; }
       if (kind === 'capture') { knock(a, t, 1400, 2.2, 0.1); knock(a, t + 0.055, 850, 1.8, 0.12); }
@@ -193,7 +194,8 @@ function Board(host, opt = {}) {
     get state() { return st; },
     /* a move dictated by voice: same path as a move made with the mouse */
     userMove(m) { if (!st.interactive || !opt.onMove) return false; opt.onMove(m); return true; },
-    shake() { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); },
+    /* wrong move: no movement of the board, just a soft sound and a short red outline */
+    shake() { SND.play('error'); el.classList.remove('bad'); void el.offsetWidth; el.classList.add('bad'); clearTimeout(el._badT); el._badT = setTimeout(() => el.classList.remove('bad'), 450); },
     flip() { st.orient = st.orient === 'w' ? 'b' : 'w'; draw(); }
   };
 }
