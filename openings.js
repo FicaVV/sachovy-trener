@@ -248,7 +248,7 @@ function renderOpen() {
       '<div class="row"><button class="btn" data-learn="' + c.id + '">Projít</button><button class="btn" data-drill="' + c.id + '">Procvičit</button></div></div>';
   }).join('') + '</details>';
   const notesH = notes.length ? '<h3 style="margin-top:12px">Tvoje poznámky k pozici</h3>' + notes.map((x, i) => '<div class="pin"><div class="small muted">' + esc(x.q) + '</div><div style="white-space:pre-wrap">' + esc(x.a) + '</div><button class="lnk small" data-unpin="' + i + '">Smazat</button></div>').join('') : '';
-  $('#oPane').innerHTML = head + next + notesH +
+  $('#oPane').innerHTML = head + next + '<div id="oAna"></div>' + notesH +
     '<div class="moves tree" style="margin-top:12px">' + treeHtml(o) + '</div>' + chList +
     '<div class="row" style="margin-top:12px"><button class="btn" id="oBack">Zpět na repertoár</button></div>';
   $('#oPane').querySelectorAll('[data-id]').forEach(e => e.onclick = () => { S.node = RID.get(+e.dataset.id); S.off = []; S.evalMsg = ''; markLearned(); renderOpen(); });
@@ -259,6 +259,7 @@ function renderOpen() {
   $('#oBack').onclick = renderList;
   const c = $('#oPane .mv.cur'), box = $('#oPane .moves');
   if (c && box) box.scrollTop = Math.max(0, c.offsetTop - box.offsetTop - box.clientHeight / 2);
+  anaRender();
 }
 /* ---------- ideas: story mode ---------- */
 const IDEAS = window.IDEAS || {};
@@ -532,6 +533,57 @@ function finishLine() {
 }
 
 /* ---------- moves on the board ---------- */
+/* ---------- analysis: Lichess cloud evaluation (Stockfish on Lichess servers), local Stockfish as fallback ---------- */
+const ANA = { cache: {}, tok: 0 };
+const anaOn = () => !!A.P.anaOn || S.off.length > 0;
+function fmtEval(l, turn) {
+  if (l.mate != null) return (l.mate > 0 ? '#' : '#-') + Math.abs(l.mate);
+  return (l.cp > 0 ? '+' : '') + (l.cp / 100).toFixed(1).replace('.', ',');
+}
+async function anaGet(pos) {
+  const k = C.fen(pos); if (ANA.cache[k]) return ANA.cache[k];
+  try {
+    const r = await fetch('https://lichess.org/api/cloud-eval?multiPv=3&fen=' + encodeURIComponent(k + ' 0 1'));
+    if (r.ok) { const j = await r.json(); return ANA.cache[k] = { src: 'Lichess cloud, hloubka ' + j.depth, lines: j.pvs.map(v => ({ cp: v.cp != null ? v.cp : null, mate: v.mate != null ? v.mate : null, uci: v.moves.split(' ') })) }; }
+  } catch (e) {}
+  if (!window.Engine) return null;
+  await Engine.boot(); if (Engine.status.kind !== 'stockfish') return null;
+  const res = await Engine.analyse(pos, { depth: 16, multipv: 3 }), sg = pos.turn === 'w' ? 1 : -1;
+  return ANA.cache[k] = { src: 'Stockfish v prohlížeči, hloubka 16', lines: res.lines.map(l => ({ cp: l.mate != null ? null : l.score * sg, mate: l.mate != null ? l.mate * sg : null, uci: l.pv })) };
+}
+async function anaRender() {
+  const box = $('#oAna'); if (!box || S.mode !== 'open' || S.tab !== 'tree') return;
+  const pos = curPos(), lfen = C.fen(pos).split(' ').slice(0, 2).join('_').replace(/ /g, '_');
+  const link = '';
+  void lfen;
+  if (!anaOn()) { box.innerHTML = '<div class="row" style="margin:8px 0"><button class="btn sm" id="anaT">🔎 Analýza (Stockfish)</button> ' + link + '</div>'; $('#anaT').onclick = () => { A.P.anaOn = true; A.save(); anaRender(); }; return; }
+  const tok = ++ANA.tok;
+  box.innerHTML = '<div class="ana"><div class="ah"><b>🔎 Analýza</b> <span class="small muted" id="anaSrc">počítám…</span>' + (S.off.length ? '' : '<button class="lnk small" id="anaX">skrýt</button>') + '</div><div id="anaL"></div></div>';
+  if ($('#anaX')) $('#anaX').onclick = () => { A.P.anaOn = false; A.save(); anaRender(); draw(); };
+  const d = await anaGet(pos);
+  if (tok !== ANA.tok || !$('#anaL')) return;
+  if (!d || !d.lines.length) { $('#anaSrc').textContent = 'Analýza není k dispozici (Lichess ani Stockfish neodpověděly).'; return; }
+  $('#anaSrc').textContent = d.src + ', hodnocení z pohledu bílého';
+  const rows = d.lines.map((l, i) => {
+    let p = pos; const sans = [];
+    for (const u of l.uci.slice(0, 10)) { const m = C.fromUci(p, u); if (!m) break; sans.push({ san: C.san(p, m), ply: sans.length }); p = C.apply(p, m); }
+    const startNo = Math.floor((S.off.length ? S.off[S.off.length - 1].ply : S.node.ply) / 2) + 1, white = pos.turn === 'w';
+    const txt = sans.map((x, k) => { const pl = k + (white ? 0 : 1); return (pl % 2 === 0 ? '<b>' + (startNo + pl / 2) + '.</b> ' : k === 0 ? '<b>' + startNo + '…</b> ' : '') + '<span class="mv" data-l="' + i + '" data-k="' + k + '">' + esc(fig(x.san)) + '</span>'; }).join(' ');
+    return '<div class="al"><span class="ev' + ((l.cp != null ? l.cp : l.mate > 0 ? 1 : -1) >= 0 ? ' w' : ' b') + '">' + fmtEval(l) + '</span><span>' + txt + '</span></div>';
+  });
+  const top = d.lines[0], wcp = top.mate != null ? (top.mate > 0 ? 1000 : -1000) : top.cp, pct = Math.round(50 + 50 * (2 / (1 + Math.exp(-0.00368208 * wcp)) - 1));
+  $('#anaL').innerHTML = '<div class="abar" title="Šance bílého podle hodnocení"><i style="width:' + pct + '%"></i><span>' + fmtEval(top) + '</span></div>' + rows.join('');
+  const arrows = d.lines.slice(0, 3).map((l, i) => { const m = C.fromUci(pos, l.uci[0]); return m ? { type: 'arrow', from: m.from, to: m.to, color: i ? 'b' : 'g' } : null; }).filter(Boolean);
+  board.shapes(arrows);
+  $('#anaL').querySelectorAll('[data-l]').forEach(e => e.onclick = () => {
+    const l = d.lines[+e.dataset.l]; let p = pos;
+    for (const u of l.uci.slice(0, +e.dataset.k + 1)) { const m = C.fromUci(p, u); if (!m) break;
+      const ch = !S.off.length && S.node.children.find(x => x.move.from === m.from && x.move.to === m.to);
+      if (ch) S.node = ch; else S.off.push({ move: m, san: C.san(p, m), pos: C.apply(p, m), ply: (S.off.length ? S.off[S.off.length - 1].ply : S.node.ply) + 1 });
+      p = C.apply(p, m); }
+    S.evalMsg = ''; renderOpen();
+  });
+}
 async function compareMoves(pos, user, rep) {
   if (!window.Engine) return;
   const tag = S.evalMsg = 'Porovnávám tahy Stockfishem…'; $('#oEval').textContent = tag;
@@ -590,6 +642,7 @@ st.textContent = '.lrow{display:flex;justify-content:space-between;gap:10px;alig
   '.moves.tree{max-height:38vh}.moves .mv.mine{color:light-dark(#1f5c99,#7fb7ef)}.moves .mv.cur{color:light-dark(#000,#fff)}.fq{font-size:9px;letter-spacing:-1px;margin-left:1px;color:var(--muted)}.fq.f3{color:var(--green)}' +
   '.chs{margin-top:12px}.chs summary{cursor:pointer;min-height:32px}' +
   '.plan{border-top:1px solid var(--line);padding:10px 0}.plan.on{background:var(--panel2);margin:0 -16px;padding:10px 16px}' +
+  '.abar{position:relative;height:16px;background:#333;border-radius:4px;overflow:hidden;margin:6px 0 4px}.abar i{position:absolute;left:0;top:0;bottom:0;background:#f4f4f4;transition:width .4s}.abar span{position:absolute;right:6px;top:0;font-size:11px;font-weight:700;color:#888;line-height:16px}.ana{background:var(--panel2);border-radius:6px;padding:8px 10px;margin:10px 0}.ana .ah{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}.ana .al{display:grid;grid-template-columns:56px minmax(0,1fr);gap:6px;padding:4px 0;border-top:1px solid var(--line);font-size:14px}.ana .ev{font-weight:700;text-align:center;border-radius:4px;padding:1px 4px;height:fit-content}.ana .ev.w{background:#fff;color:#111;border:1px solid var(--line)}.ana .ev.b{background:#333;color:#fff}.ana .mv{cursor:pointer}.ana .mv:hover{text-decoration:underline}' +
   '.pin{background:var(--panel2);border-radius:4px;padding:8px 10px;margin:6px 0;font-size:15px}.lnk{border:0;background:none;color:var(--blue);padding:4px 0;min-height:32px}';
 document.head.appendChild(st);
 
