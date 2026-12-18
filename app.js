@@ -94,6 +94,7 @@ function Board(host, opt = {}) {
   host.innerHTML = '<div class="board cg-wrap"><div class="sqs"></div><div class="pcs"></div><svg class="arr" viewBox="0 0 8 8"></svg></div>';
   const el = host.firstChild, sqs = el.querySelector('.sqs'), pcs = el.querySelector('.pcs'), svg = el.querySelector('svg');
   let st = { pos: C.start(), orient: 'w', last: null, shapes: [], interactive: false }, sel = -1, dests = [], drag = null;
+  let ud = [], rdraw = null; /* the user's own arrows and circles (right mouse button, like Lichess) */
   const xy = s => { const f = s % 8, r = s >> 3; return st.orient === 'w' ? [f, 7 - r] : [7 - f, r]; };
   function drawSquares() {
     let h = '';
@@ -122,6 +123,7 @@ function Board(host, opt = {}) {
     pcs.innerHTML = h;
   }
   const COLS = { g: '#15781B', r: '#882020', b: '#003088', y: '#e68f00' };
+  const UCOLS = { g: '#15781B', r: '#c33', b: '#1b5fc4', y: '#e6a100' };
   function drawArrows() {
     let h = '<defs>' + Object.entries(COLS).map(([k, c]) => '<marker id="ah' + k + opt.id + '" viewBox="0 0 4 4" refX="2" refY="2" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0L4 2L0 4z" fill="' + c + '"/></marker>').join('') + '</defs>';
     for (const sh of st.shapes) {
@@ -130,6 +132,15 @@ function Board(host, opt = {}) {
       const ax = x1 + .5, ay = y1 + .5, bx = x2 + .5, by = y2 + .5, L = Math.hypot(bx - ax, by - ay) || 1, cut = .32;
       h += '<line x1="' + ax + '" y1="' + ay + '" x2="' + (bx - (bx - ax) / L * cut) + '" y2="' + (by - (by - ay) / L * cut) + '" stroke="' + COLS[sh.color] + '" stroke-width=".16" stroke-linecap="round" opacity=".8" marker-end="url(#ah' + sh.color + opt.id + ')"/>';
     }
+    const all = rdraw && rdraw.to >= 0 && rdraw.to !== rdraw.from ? ud.concat([{ type: 'arrow', from: rdraw.from, to: rdraw.to, color: rdraw.color, tmp: true }]) : ud;
+    for (const sh of all) {
+      const c = UCOLS[sh.color];
+      if (sh.type === 'circle') { const [x, y] = xy(sh.sq); h += '<circle cx="' + (x + .5) + '" cy="' + (y + .5) + '" r=".45" fill="none" stroke="' + c + '" stroke-width=".07" opacity=".85"/>'; continue; }
+      const [x1, y1] = xy(sh.from), [x2, y2] = xy(sh.to);
+      const ax = x1 + .5, ay = y1 + .5, bx = x2 + .5, by = y2 + .5, L = Math.hypot(bx - ax, by - ay) || 1, cut = .32;
+      h += '<line x1="' + ax + '" y1="' + ay + '" x2="' + (bx - (bx - ax) / L * cut) + '" y2="' + (by - (by - ay) / L * cut) + '" stroke="' + c + '" stroke-width=".15" stroke-linecap="round" opacity="' + (sh.tmp ? .5 : .85) + '" marker-end="url(#uh' + sh.color + opt.id + ')"/>';
+    }
+    if (all.length) h += '<defs>' + Object.entries(UCOLS).map(([k, c]) => '<marker id="uh' + k + opt.id + '" viewBox="0 0 4 4" refX="2" refY="2" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0L4 2L0 4z" fill="' + c + '"/></marker>').join('') + '</defs>';
     svg.innerHTML = h;
   }
   const draw = () => { drawSquares(); drawPieces(); drawArrows(); };
@@ -149,7 +160,12 @@ function Board(host, opt = {}) {
     select(-1); opt.onMove && opt.onMove(m); justMoved = null; return true;
   }
   let sw = null, justMoved = null, dragging = false;
+  el.addEventListener('contextmenu', e => e.preventDefault());
+  const udColor = e => e.shiftKey && e.altKey ? 'y' : e.shiftKey ? 'r' : (e.altKey || e.metaKey) ? 'b' : 'g';
+  const udChanged = () => { drawArrows(); clearTimeout(el._udT); el._udT = setTimeout(() => { try { opt.onDraw && opt.onDraw(ud.slice()); window.dispatchEvent(new CustomEvent('boarddraw', { detail: { id: opt.id, shapes: ud.slice() } })); } catch (x) {} }, 500); };
   el.addEventListener('pointerdown', e => {
+    if (e.button === 2) { const s = sqAt(e); if (s < 0) return; e.preventDefault(); rdraw = { from: s, to: s, color: udColor(e) }; el.setPointerCapture(e.pointerId); return; }
+    if (e.button === 0 && ud.length) { ud = []; udChanged(); }
     const s = sqAt(e); if (s < 0) return;
     sw = opt.onSwipe ? { x: e.clientX, y: e.clientY } : null;
     if (sel >= 0 && dests.includes(s)) { tryMove(sel, s); return; }
@@ -160,12 +176,20 @@ function Board(host, opt = {}) {
     } else { select(-1); if (sw) el.setPointerCapture(e.pointerId); }
   });
   el.addEventListener('pointermove', e => {
+    if (rdraw) { const t = sqAt(e); if (t !== rdraw.to) { rdraw.to = t; drawArrows(); } return; }
     if (!drag) return;
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
     if (Math.abs(dx) + Math.abs(dy) > 4) drag.moved = true;
     if (drag.moved) { drag.p.classList.add('drag'); drag.p.style.transform = 'translate(' + dx + 'px,' + dy + 'px)'; }
   });
   const end = e => {
+    if (rdraw) { const r = rdraw; rdraw = null; const t = e.type === 'pointercancel' ? -1 : sqAt(e);
+      if (t >= 0) {
+        const same = x => r.from === t ? x.type === 'circle' && x.sq === t : x.type === 'arrow' && x.from === r.from && x.to === t;
+        const i = ud.findIndex(same);
+        if (i >= 0 && ud[i].color === r.color) ud.splice(i, 1); else { if (i >= 0) ud.splice(i, 1); ud.push(r.from === t ? { type: 'circle', sq: t, color: r.color } : { type: 'arrow', from: r.from, to: t, color: r.color }); }
+      }
+      udChanged(); return; }
     if (sw && !drag) { const dx = e.clientX - sw.x, dy = e.clientY - sw.y; sw = null; if (Math.abs(dx) > 50 && Math.abs(dy) < 45) { opt.onSwipe(dx < 0 ? 1 : -1); return; } }
     sw = null;
     if (!drag) return;
@@ -178,6 +202,7 @@ function Board(host, opt = {}) {
     set(o) {
       const pp = st.pos, pl = st.last, po = st.orient;
       Object.assign(st, o); sel = -1; dests = [];
+      if (o.pos && o.pos !== pp && ud.length && (!pp || C.fen(o.pos) !== C.fen(pp))) { ud = []; udChanged(); }
       if (st.pos === pp && st.orient === po && !drag) { drawSquares(); drawArrows(); } else draw();
       /* slide the moved piece (and the rook when castling) from its old square, unless it was dragged there */
       const L = st.last;
@@ -192,6 +217,8 @@ function Board(host, opt = {}) {
     },
     shapes(sh) { st.shapes = sh; drawSquares(); drawArrows(); },
     get state() { return st; },
+    get drawings() { return ud.slice(); },
+    clearDrawings() { if (ud.length) { ud = []; udChanged(); } },
     /* a move dictated by voice: same path as a move made with the mouse */
     userMove(m) { if (!st.interactive || !opt.onMove) return false; opt.onMove(m); return true; },
     /* wrong move: no movement of the board, just a soft sound and a short red outline */

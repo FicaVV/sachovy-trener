@@ -420,7 +420,9 @@ function renderOpen() {
   let head;
   const isVar = S.var && S.var.node === S.node && (S.off.length ? S.off.every((x, i) => S.var.all[i] === x) : false);
   if (isVar) head = '<p class="note" style="font-weight:400;border-left-color:var(--blue)"><b>Varianta od trenéra:</b> ' + S.var.all.map((x, i) => i < S.off.length ? '<b>' + esc(label(x.ply, x.san)) + '</b>' : '<span class="muted">' + esc(label(x.ply, x.san)) + '</span>').join(' ') + '<br><span class="small muted">Procházej šipkami ◀ ▶. Do repertoáru se vrátíš šipkou ◀ až na začátek varianty.</span></p>';
-  else if (S.off.length) head = '<p class="note fb-no" style="font-weight:400"><b>Mimo repertoár:</b> ' + esc(S.off.map(x => label(x.ply, x.san)).join(' ')) + '. Zeptej se lektora, jak tu hrát, nebo se vrať šipkou ◀.</p>';
+  else if (S.off.length) { const rh = S.repHint && S.repHint.node === S.node ? S.repHint.rep : null;
+    head = '<p class="note" style="font-weight:400;border-left-color:#d9822b"><b>Tvoje odbočka:</b> ' + esc(S.off.map(x => label(x.ply, x.san)).join(' ')) + '<br>' + (rh ? 'V repertoáru se tu hraje <b>' + esc(label(rh.ply, rh.san)) + '</b>' + (rh.comment ? ' (' + esc(firstSentence(rh.comment)) + ')' : '') + '. ' : '') + '<span class="small muted">Táhni dál za obě strany a ukazuj trenérovi. Pravým tlačítkem myši kreslíš šipky a značíš pole. Zpět do repertoáru se vrátíš šipkou ◀.</span></p>' +
+      '<div class="row" style="margin:-4px 0 10px"><button class="btn sm" id="oOffBack">↶ Zpět do repertoáru</button></div>'; }
   else head = '<p class="note"><b>' + esc(n.ply ? label(n.ply, n.san) : 'Výchozí pozice') + '</b>' + (n.comment ? '<br>' + esc(n.comment) : (n === o.startNode || !n.ply ? '<br>' + esc(o.intro || '') : '')) + '</p>';
   let next = '';
   if (!S.off.length) {
@@ -441,6 +443,7 @@ function renderOpen() {
     '<details class="chs" id="oFull"' + (A.P.fullTree ? ' open' : '') + '><summary><b>Celý strom tahů</b> <span class="small muted">(všechny varianty najednou)</span></summary><div class="moves tree" style="margin-top:8px">' + treeHtml(o) + '</div></details>' +
     '<div class="row" style="margin-top:12px"><button class="btn" id="oBack">Zpět na repertoár</button></div>';
   $('#oPane').querySelectorAll('[data-id]').forEach(e => e.onclick = () => { S.node = RID.get(+e.dataset.id); S.off = []; S.evalMsg = ''; markLearned(); renderOpen(); });
+  if ($('#oOffBack')) $('#oOffBack').onclick = () => { S.off = []; S.var = null; S.evalMsg = ''; renderOpen(); };
   $('#oPane').querySelectorAll('[data-go]').forEach(e => e.onclick = ev => { ev.preventDefault(); ev.stopPropagation(); S.node = RID.get(+e.dataset.go); S.off = []; S.evalMsg = ''; markLearned(); renderOpen(); });
   $('#oPane').querySelectorAll('[data-mapop]').forEach(e => e.onclick = ev => { ev.stopPropagation(); A.P.mapsSel = e.dataset.mapop; A.save(); });
   if ($('#oOl')) { bindOutline($('#oOl'), renderOpen); const oc = $('#oOl .olc.cur'); if (oc) { const w = $('#oOl'); w.scrollTop = oc.offsetTop - w.offsetTop - 40; } }
@@ -725,7 +728,12 @@ function renderDrill() {
   const d = S.drill; draw(); setTabs(false);
   $('#oCrumb').textContent = 'Škola zahájení · opakování'; $('#oTitle').textContent = d.ch.op.name;
   $('#oSub').textContent = d.ch.name + (d.queue.length ? ' · ve frontě ještě ' + d.queue.length : '');
-  $('#oPane').innerHTML = '<p class="note ' + d.cls + '" style="font-weight:400">' + esc(d.msg) + '</p><div class="row"><button class="btn" id="oHint">Nápověda</button><button class="btn" id="oStop">Ukončit</button></div>';
+  $('#oPane').innerHTML = '<p class="note ' + d.cls + '" style="font-weight:400">' + esc(d.msg) + '</p><div class="row"><button class="btn" id="oHint">Nápověda</button>' +
+    (d.wrong ? '<button class="btn" id="oExpW">🔀 Prozkoumat můj tah ' + esc(d.wrong.san) + '</button>' : '<button class="btn" id="oExp">🔀 Odbočit a zkoušet vlastní tahy</button>') + '<button class="btn" id="oStop">Ukončit</button></div>';
+  const explore = extra => { const node = d.k ? d.ch.path[d.k - 1] : d.ch.op.root, op = d.ch.op, cid = d.ch.id; S.drill = null; S.op = op; S.mode = 'open'; S.tab = 'tree'; S.plan = null; S.node = node; S.focus = cid; S.orient = op.side; S.off = extra ? [extra] : []; S.evalMsg = ''; renderOpen();
+    A.toast('Volné zkoušení: táhni za obě strany. K opakování se vrátíš přes Procvičit.'); };
+  if ($('#oExp')) $('#oExp').onclick = () => explore(null);
+  if ($('#oExpW')) $('#oExpW').onclick = () => { const w = d.wrong; S.repHint = { node: d.k ? d.ch.path[d.k - 1] : d.ch.op.root, rep: d.ch.path[d.k] }; explore(w); };
   $('#oHint').onclick = () => { const t = d.ch.path[d.k]; if (!t) return; d.mistakes++; draw([{ type: 'arrow', from: t.move.from, to: t.move.to, color: 'b' }]); };
   $('#oStop').onclick = () => leaveDrill();
 }
@@ -822,9 +830,10 @@ function onMove(m) {
       const ch = S.node.children.find(x => x.move.from === m.from && x.move.to === m.to && (x.move.promo || '') === (m.promo || ''));
       if (ch) { S.node = ch; S.evalMsg = ''; markLearned(); renderOpen(); return; }
       if (pos.turn === S.op.side && S.node.children.length) {
+        /* own move outside the repertoire: play it as a side branch, show what the repertoire plays and compare */
         const rep = S.node.children[0];
-        renderOpen(); board.shake(); draw([{ type: 'arrow', from: rep.move.from, to: rep.move.to, color: 'g' }]);
-        $('#oPane .note').innerHTML = '<b>V repertoáru se tu hraje ' + esc(label(rep.ply, rep.san)) + '.</b> ' + esc(rep.comment ? rep.comment + ' ' : '') + 'Můžeš se zeptat lektora, proč ne tvůj tah.';
+        S.off.push({ move: m, san: C.san(pos, m), pos: C.apply(pos, m), ply: S.node.ply + 1 });
+        S.repHint = { node: S.node, rep }; S.evalMsg = ''; renderOpen();
         compareMoves(pos, m, rep.move); return;
       }
     }
@@ -835,13 +844,12 @@ function onMove(m) {
   const d = S.drill; if (d.waiting) return;
   const t = d.ch.path[d.k]; if (!t) return;
   if (t.move.from === m.from && t.move.to === m.to) {
-    d.k++; d.cls = 'fb-ok'; d.msg = t.comment ? 'Správně. ' + t.comment : 'Správně.'; S.evalMsg = ''; autoOpp();
+    d.k++; d.wrong = null; d.cls = 'fb-ok'; d.msg = t.comment ? 'Správně. ' + t.comment : 'Správně.'; S.evalMsg = ''; autoOpp();
   } else {
     const pos = curPos();
-    d.mistakes++; d.cls = 'fb-no'; board.shake();
+    d.mistakes++; d.cls = 'fb-no'; board.shake(); d.wrong = { move: m, san: C.san(pos, m), pos: C.apply(pos, m), ply: t.ply };
     d.msg = 'Tady se v repertoáru hraje ' + label(t.ply, t.san) + '. ' + (t.comment || 'Zahraj ho na šachovnici.');
-    draw([{ type: 'arrow', from: t.move.from, to: t.move.to, color: 'g' }]);
-    const n = $('#oPane .note'); if (n) { n.className = 'note fb-no'; n.textContent = d.msg; }
+    renderDrill(); draw([{ type: 'arrow', from: t.move.from, to: t.move.to, color: 'g' }]);
     compareMoves(pos, m, t.move);
   }
 }

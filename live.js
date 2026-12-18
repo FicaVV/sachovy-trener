@@ -115,6 +115,13 @@ function backBtn(fn) {
   el.hidden = false; el.onclick = fn;
 }
 /* the visible view: its buttons and feedback text, so the coach can act for the student by voice */
+const UCN = { g: 'zelená', r: 'červená', b: 'modrá', y: 'žlutá' };
+function drawDesc(b) { const d = b && b.drawings ? b.drawings : []; return d.map(x => x.type === 'circle' ? (UCN[x.color] || '') + ' kroužek na ' + C.sqName(x.sq) : (UCN[x.color] || '') + ' šipka ' + C.sqName(x.from) + '→' + C.sqName(x.to)).join(', '); }
+window.addEventListener('boarddraw', ev => {
+  if (!window.LIVE || !LIVE.ready()) return; const c = ctxNow(); if (!c || !c.board || !c.board.drawings) return;
+  if (JSON.stringify(c.board.drawings) !== JSON.stringify(ev.detail.shapes)) return;
+  const t = drawDesc(c.board); LIVE.event('[Žák kreslí na šachovnici] ' + (t || 'smazal své značky') + '. Nereaguj, dokud se nezeptá; když se zeptá na „tohle“, myslí tyto značky.', false);
+});
 function viewRoot() { const t = curT || active(); return t ? t.host.closest('section.view') : document.querySelector('section.view:not([hidden])'); }
 function viewButtons() { const v = viewRoot(); if (!v) return []; return [...v.querySelectorAll('button')].filter(b => b.offsetParent && !b.disabled && !b.closest('.live') && !b.closest('.tut') && (b.textContent || '').trim()).map(el => ({ el, t: el.textContent.trim().replace(/\s+/g, ' ') })); }
 function viewNote() { const v = viewRoot(); if (!v) return ''; const n = [...v.querySelectorAll('.note')].filter(x => x.offsetParent && !x.closest('.live') && !x.closest('.tut')); return n.map(x => x.textContent.trim()).join(' | ').slice(0, 600); }
@@ -123,7 +130,7 @@ async function runTool(name, args) {
   const pos = c.pos;
   if (name === 'get_position') {
     const legal = C.legal(pos).map(m => C.san(pos, m));
-    return { fen: C.fen(pos), naTahu: pos.turn === 'w' ? 'bílý' : 'černý', figury: describe(pos), tahyPartie: c.moves || '(výchozí pozice)', kontext: c.title + '. ' + (c.desc || ''), komentarKurzu: c.comment || '', znalosti: (c.knowledge || '').slice(0, 3000), legalniTahy: legal, tlacitka: viewButtons().map(x => x.t).slice(0, 12), coVidiZak: viewNote(), utajeni: c.secret ? 'Žák právě hádá nebo opakuje tah: neprozrazuj konkrétní tah ani nekresli šipku řešení, jen naváděj otázkami.' : '' };
+    return { fen: C.fen(pos), naTahu: pos.turn === 'w' ? 'bílý' : 'černý', figury: describe(pos), tahyPartie: c.moves || '(výchozí pozice)', kontext: c.title + '. ' + (c.desc || ''), komentarKurzu: c.comment || '', znalosti: (c.knowledge || '').slice(0, 3000), legalniTahy: legal, tlacitka: viewButtons().map(x => x.t).slice(0, 12), coVidiZak: viewNote(), znackyZaka: drawDesc(c.board) || '(žádné)', utajeni: c.secret ? 'Žák právě hádá nebo opakuje tah: neprozrazuj konkrétní tah ani nekresli šipku řešení, jen naváděj otázkami.' : '' };
   }
   if (name === 'show_on_board') {
     const ok = s => /^[a-h][1-8]$/.test(s || ''), cc = x => ({ green: 'g', red: 'r', blue: 'b', yellow: 'y' }[x] || 'g'), sh = [];
@@ -202,6 +209,7 @@ function autoMark(text) {
   c.board.shapes(sq.map(q => ({ type: 'square', sq: C.sqIdx(q), color: 'y' })));
 }
 const SYSTEM = 'Jsi šachový trenér a s žákem vedeš živý hlasový rozhovor v češtině, jako by sis s ním povídal u šachovnice. Mluv přirozeně, česky, krátce (obvykle 1–4 věty), nech žáka mluvit a ptej se ho. Žák hraje na Lichessu rapid kolem 2100–2200, taktiku zvládá; za černé hraje francouzskou a slovanskou obranu, za bílé 1.e4. Chce hlavně rozumět idejím a plánům.\n' +
+  'Žák umí kreslit vlastní šipky a kroužky pravým tlačítkem myši. Vidíš je v get_position (pole znackyZaka). Když se ptá „co tady“, „proč ne tohle“ nebo „a co tahle šipka“, myslí právě tyto značky. Žák také může na šachovnici zkoušet vlastní tahy mimo repertoár (odbočka): ber je jako jeho otázku „co když“ a vysvětli, proč je tah dobrý nebo slabší.\n' +
   'Šachovnici vidí žák, ty ji znáš jen přes nástroj get_position: zavolej ho, než začneš mluvit o pozici, a znovu, kdykoli žák řekne, že táhl, nebo když dostaneš zprávu, že se pozice změnila. Nikdy si pozici nedomýšlej.\n' +
   'NEJDŮLEŽITĚJŠÍ PRAVIDLO: žák musí všechno, o čem mluvíš, VIDĚT na šachovnici. Než vyslovíš jakékoli pole, figuru na konkrétním poli, tah, vazbu, napadení, hrozbu, slabé pole, diagonálu, sloupec, pěšcový řetězec nebo plán, NEJDŘÍV zavolej show_on_board a teprve potom o tom mluv. Platí to pro každou odpověď, i pro krátkou. Když přejdeš k dalšímu místu, zavolej show_on_board znovu. ' +
   'Jak kreslit: tah nebo plán = zelená šipka; hrozba, napadení = červená šipka od útočníka k cíli; vazba = červená šipka od vázající figury přes vázanou figuru až ke králi nebo dámě za ní, vázaná figura červeně podbarvená; slabé nebo klíčové pole = žluté pole; alternativa = modrá. Diagonálu nebo sloupec ukaž šipkou po celé délce.\n' +
