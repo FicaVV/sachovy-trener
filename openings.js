@@ -742,7 +742,9 @@ function gmCinTick(G) {
   gmRender();
   const note = (gmNotesCur(G) || [])[G.i - 1];
   const next = () => { if (GM.game === G && c.on) c.t = setTimeout(() => gmCinTick(G), c.read ? 500 : c.speed); };
-  if (c.read && (c.on || mo)) gmSay(gmLabel(G.i, G.nodes[G.i].san) + '. ' + (note || '') + (mo ? ' ' + mo.text.replace(/\[\[\d+\]\]/g, '') : ''), next); else next();
+  const san = G.nodes[G.i].san, dest = (san.match(/[a-h][1-8](?=[^a-h1-8]*$)/) || [''])[0];
+  const named = note && (/^O-O/.test(san) ? /rošád/i.test(note) : dest && note.toLowerCase().includes(dest));
+  if (c.read && (c.on || mo)) gmSay((named ? '' : gmLabel(G.i, san) + '. ') + (note || '') + (mo ? ' ' + mo.text.replace(/\[\[\d+\]\]/g, '') : ''), next); else next();
 }
 function gmNotesCur(G) { const ai = gaGet(G.g.id), mach = gmNotes(G.g); return ai && A.P.gmHuman !== false ? (mach ? mach.map((x, k) => ai.notes[k] || x) : ai.notes) : mach; }
 function gameOfDay() {
