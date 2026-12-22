@@ -635,7 +635,6 @@ const gmCur = G => G.var ? G.var.nodes[G.var.i] : G.nodes[G.i];
 const gmDone = () => (A.P.gmDone = A.P.gmDone || {});
 function gmMark(id, k, v) { const d = gmDone(), r = d[id] = d[id] || {}; if (k === 'guess') r.guess = Math.max(r.guess || 0, v); else r[k] = v; A.save(); }
 function gmInteractive(G) {
-  if (G.mode === 'cinema') return false;
   if (G.quiz) return !G.quiz.done;
   if (G.mode === 'guess') return !!(G.gs && !G.gs.busy && G.i < G.nodes.length - 1 && G.nodes[G.i].pos.turn === G.gs.side);
   return true;
@@ -714,7 +713,8 @@ async function varMove(G, m) {
   if (G.var === V) { V.think = false; gmRender(); }
 }
 function gmMove(m) {
-  const G = GM.game; if (!G || G.mode === 'cinema') return;
+  const G = GM.game; if (!G) return;
+  if (G.mode === 'cinema') { gmCinStop(G); G.mode = 'view'; G.cin = null; }
   if (G.quiz) { if (!G.quiz.done) quizMove(G, m); return; }
   if (G.mode === 'guess') { gsMove(G, m); return; }
   varMove(G, m);
@@ -802,9 +802,9 @@ function gmRender() {
     panel = '<div class="gq"><div class="row" style="align-items:center"><button class="btn pri" id="cinPlay">' + (c.on ? '⏸ Pauza' : '▶ Přehrávat') + '</button><label class="small">Rychlost <select id="cinSpd">' + [[1500, 'rychle'], [3000, 'normálně'], [5500, 'pomalu']].map(([v, t]) => '<option value="' + v + '"' + (c.speed === v ? ' selected' : '') + '>' + t + '</option>').join('') + '</select></label>' +
       '<label class="small"><input type="checkbox" id="cinRead"' + (c.read ? ' checked' : '') + '> 🔊 číst komentáře nahlas</label></div>' + (c.msg ? '<div class="gqfb mid">' + esc(c.msg) + '</div>' : '') + (c.read && window.speechSynthesis && !czVoice() ? '<p class="small muted" style="margin:4px 0">Prohlížeč nemá český hlas, čtení může znít divně. Hezčí výklad dá Živý trenér tlačítkem 🎙 Vyprávěj příběh.</p>' : '') + '</div>';
   } else if (G.var) {
-    const V = G.var, line = V.nodes.slice(1).map((x, k) => fig(gmLabel(V.base + k + 1, x.san))).join(' '), real = G.nodes[V.base + 1];
+    const V = G.var, line = V.nodes.slice(1).map((x, k) => k + 1 === V.i ? '<b><u>' + esc(fig(gmLabel(V.base + k + 1, x.san))) + '</u></b>' : '<span' + (k + 1 > V.i ? ' class="muted"' : '') + '>' + esc(fig(gmLabel(V.base + k + 1, x.san))) + '</span>').join(' '), real = G.nodes[V.base + 1];
     const fe = v => v == null ? '' : Math.abs(v) >= 50000 ? (v > 0 ? 'mat pro bílého' : 'mat pro černého') : (v > 0 ? '+' : '') + (v / 100).toFixed(1).replace('.', ',');
-    panel = '<div class="gq var"><b>🔀 Co kdyby:</b> ' + esc(line) + (V.think ? ' <span class="small muted">Stockfish přemýšlí…</span>' : '') +
+    panel = '<div class="gq var"><b>🔀 Co kdyby:</b> ' + line + (V.think ? ' <span class="small muted">Stockfish přemýšlí…</span>' : '') +
       '<div class="small" style="margin-top:4px">' + (V.ev != null ? 'Stockfish: <b>' + fe(V.ev) + '</b> z pohledu bílého' : '') + (real ? ' · v partii se hrálo ' + esc(fig(gmLabel(V.base + 1, real.san))) + ' (' + fe((g.ev[V.base + 1] || 0) * 10) + ')' : '') + '</div>' +
       '<div class="row" style="margin-top:6px"><button class="btn pri" id="varBack">↶ Zpět do partie</button><span class="small muted">Táhni dál za kteroukoli stranu, Stockfish odpoví. ◀ vrací tahy.</span></div></div>';
   }
@@ -1236,6 +1236,16 @@ window.APPVIEWS.zahajeni = {
   openGame: (id, mode) => gmOpenAny(id, mode),
   /* the voice coach shows a side line: from the current position, follow the tree as far as it goes, the rest becomes a variation the student can step through */
   showVariation: (sans, onStep) => {
+    if (S.mode === 'open' && S.tab === 'games' && GM.game) {
+      const G = GM.game; gmCinStop(G); if (G.mode !== 'view') { G.mode = 'view'; G.gs = null; } G.quiz = null;
+      const baseNodes = G.var ? G.var.nodes.slice(0, G.var.i + 1) : [G.nodes[G.i]], base = G.var ? G.var.base : G.i;
+      let p = baseNodes[baseNodes.length - 1].pos; const add = [];
+      for (const t of sans || []) { const m = C.parseSan(p, t); if (!m) return { ok: false, illegal: t, legalHere: C.legal(p).map(x => C.san(p, x)).slice(0, 40) }; const np = C.apply(p, m); add.push({ pos: np, move: m, san: C.san(p, m) }); p = np; }
+      const V = G.var = { base, nodes: baseNodes.concat(add), i: baseNodes.length - 1, ev: null, think: false };
+      gmRender();
+      (async () => { for (let k = 0; k < add.length; k++) { await A.sleep(900); if (GM.game !== G || G.var !== V) return; V.i = Math.min(V.nodes.length - 1, V.i + 1); gmRender(); } })();
+      return { ok: true, zahrano: add.map(x => x.san), poznamka: 'Varianta se přehrává tah po tahu na šachovnici partie jako odbočka „Co kdyby“. Žák ji projde šipkami ◀ ▶ a tlačítkem „Zpět do partie“ se vrátí na tah, kde partie skončila.' };
+    }
     if (S.mode !== 'open' || !S.op) return { ok: false, error: 'varianta jde ukázat jen v zahájení' };
     let base;
     if (S.tab === 'ideas' && S.story && STEPS()[S.story.i] && !STEPS()[S.story.i].fen) base = (STEPS()[S.story.i].moves || '').split(/\s+/).filter(Boolean).concat(S.plan && S.plan.before ? [C.san(S.plan.before, S.plan.last)] : []);
