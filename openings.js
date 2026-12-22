@@ -101,7 +101,7 @@ const tutor = A.Tutor($('#oTutor'), () => {
   const pos = curPos();
   const secret = S.mode === 'drill' || (S.mode === 'trap' && !S.trap.done) || (S.mode === 'open' && S.tab === 'ideas' && S.story && !S.story.solved);
   return { pos, ply: 1, openingEnd: 99, title: S.op ? 'Škola zahájení: ' + S.op.name : 'Škola zahájení',
-    desc: GM.game && S.tab === 'games' ? 'Žák si prohlíží partii mistrů ' + GM.game.g.w + ' – ' + GM.game.g.b + ' (' + GM.game.g.year + ', ' + GM.game.g.event + ', výsledek ' + GM.game.g.res + ') ze zahájení ' + S.op.name + '. Teď je na šachovnici pozice po ' + GM.game.i + '. půltahu' + (gmNotes(GM.game.g) && GM.game.i ? ' (komentář k tomuto tahu: ' + gmNotes(GM.game.g)[GM.game.i - 1] + ')' : '') + '. Tahy partie: ' + GM.game.g.moves + '. Příběh partie (tahy jsou jako [[číslo půltahu]]): ' + [GM.game.g.story.intro, GM.game.g.story.opening].concat(GM.game.g.story.moments.map(m => m.text)).concat([GM.game.g.story.end]).join(' ') + ' Vyprávěj žákovi příběh partie lidsky a vysvětluj plány, ne jen hodnocení.' : MG.game && S.plan && S.plan.mg ? 'Žák si prohlíží vzorovou partii ' + MG.game.x.white.name + ' – ' + MG.game.x.black.name + ' (' + MG.game.x.year + ') ilustrující myšlenku zahájení ' + S.op.name + '. Tahy partie od začátku: ' + MG.game.nodes.slice(1, MG.game.i + 1).map(n => n.san).join(' ') + '.' : S.mode === 'open' && S.tab === 'ideas' && S.story && S.story.op === S.op ? 'Žák prochází myšlenky zahájení, krok „' + STEPS()[S.story.i].t + '“: ' + (STEPS()[S.story.i].txt || STEPS()[S.story.i].quiz.ask) + (STEPS()[S.story.i].quiz && !S.story.solved ? ' (Žák řeší otázku, neprozrazuj odpověď.)' : '') : S.mode === 'drill' ? 'Žák opakuje větev zpaměti.' : S.mode === 'trap' ? 'Žák řeší past: ' + S.trap.t.title + '.' : 'Žák prochází repertoár a ptá se trenéra.',
+    desc: GM.game && S.tab === 'games' ? 'Žák si prohlíží partii mistrů ' + GM.game.g.w + ' – ' + GM.game.g.b + ' (' + GM.game.g.year + ', ' + GM.game.g.event + ', výsledek ' + GM.game.g.res + ') ze zahájení ' + S.op.name + '. Teď je na šachovnici pozice po ' + GM.game.i + '. půltahu' + (GM.game.i ? ' (komentář k tomuto tahu: ' + (((gaGet(GM.game.g.id) || {}).notes || [])[GM.game.i - 1] || (gmNotes(GM.game.g) || [])[GM.game.i - 1] || '') + ')' : '') + ((gaGet(GM.game.g.id) || {}).ctx ? ' Kontext partie: ' + gaGet(GM.game.g.id).ctx.slice(0, 1200) : '') + '. Tahy partie: ' + GM.game.g.moves + '. Příběh partie (tahy jsou jako [[číslo půltahu]]): ' + [GM.game.g.story.intro, GM.game.g.story.opening].concat(GM.game.g.story.moments.map(m => m.text)).concat([GM.game.g.story.end]).join(' ') + ' Vyprávěj žákovi příběh partie lidsky a vysvětluj plány, ne jen hodnocení.' : MG.game && S.plan && S.plan.mg ? 'Žák si prohlíží vzorovou partii ' + MG.game.x.white.name + ' – ' + MG.game.x.black.name + ' (' + MG.game.x.year + ') ilustrující myšlenku zahájení ' + S.op.name + '. Tahy partie od začátku: ' + MG.game.nodes.slice(1, MG.game.i + 1).map(n => n.san).join(' ') + '.' : S.mode === 'open' && S.tab === 'ideas' && S.story && S.story.op === S.op ? 'Žák prochází myšlenky zahájení, krok „' + STEPS()[S.story.i].t + '“: ' + (STEPS()[S.story.i].txt || STEPS()[S.story.i].quiz.ask) + (STEPS()[S.story.i].quiz && !S.story.solved ? ' (Žák řeší otázku, neprozrazuj odpověď.)' : '') : S.mode === 'drill' ? 'Žák opakuje větev zpaměti.' : S.mode === 'trap' ? 'Žák řeší past: ' + S.trap.t.title + '.' : 'Žák prochází repertoár a ptá se trenéra.',
     moves: curMovesText(), comment: S.mode === 'open' && S.node && !S.off.length && !S.plan ? S.node.comment : '', secret, shapes: [], knowledge: knowledge(),
     onSave: S.mode === 'open' ? (q, a) => { const k = posKey(pos); (A.P.notes[k] = A.P.notes[k] || []).push({ q, a, d: A.todayKey() }); A.save(); if (S.mode === 'open' && S.tab === 'tree') renderOpen(); A.toast('Uloženo k pozici.'); } : null };
 }, () => board);
@@ -547,6 +547,65 @@ function gmOpen(id, ply) {
   for (const t of g.mv) { const p = nodes[nodes.length - 1].pos, m = C.parseSan(p, t); if (!m) break; nodes.push({ pos: C.apply(p, m), move: m, san: C.san(p, m) }); }
   GM.game = { g, nodes, i: ply != null ? ply : g.dev }; S.tab = 'games'; renderOpen(); window.scrollTo(0, 0);
 }
+
+/* ---------- human commentary and historical context for a master game: written on demand by Gemini (the user's key), context with Google Search grounding ---------- */
+const GA = { busy: null };
+const gkey = () => { try { return localStorage.getItem('gemini-key') || ''; } catch (e) { return ''; } };
+const gaGet = id => { try { return JSON.parse(localStorage.getItem('gmai:' + id) || 'null'); } catch (e) { return null; } };
+const gaPut = (id, v) => { try { localStorage.setItem('gmai:' + id, JSON.stringify(v)); } catch (e) { A.toast('Komentář se nevešel do paměti prohlížeče.'); } };
+async function gaModel(key) {
+  try { const m = localStorage.getItem('gemini-text-model'); if (m) return m; } catch (e) {}
+  let pick = 'gemini-2.5-flash';
+  try {
+    const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200&key=' + encodeURIComponent(key));
+    if (r.ok) {
+      const names = ((await r.json()).models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent')).map(m => m.name.replace(/^models\//, ''))
+        .filter(n => /^gemini-[\d.]+-(flash|pro)(-latest|-preview(-[\d-]+)?)?$/.test(n));
+      const score = n => { const v = parseFloat(n.split('-')[1]) || 0; return v * 10 + (/flash/.test(n) ? 20 : 0) + (/preview/.test(n) ? 0 : 1); };
+      if (names.length) pick = names.sort((a, b) => score(b) - score(a))[0];
+    }
+  } catch (e) {}
+  try { localStorage.setItem('gemini-text-model', pick); } catch (e) {}
+  return pick;
+}
+async function gaCall(key, model, body, retried) {
+  const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent?key=' + encodeURIComponent(key), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (r.status === 404 && !retried) { try { localStorage.removeItem('gemini-text-model'); } catch (e) {} return gaCall(key, 'gemini-2.5-flash', body, true); }
+  if (!r.ok) { let t = ''; try { t = (await r.json()).error.message; } catch (e) {} const err = new Error(r.status === 429 ? 'Denní limit Gemini je vyčerpaný, zkus to zítra.' : 'Gemini odpověděl chybou ' + r.status + (t ? ': ' + t.slice(0, 160) : '')); err.status = r.status; throw err; }
+  const j = await r.json(), c = (j.candidates || [])[0] || {};
+  const text = ((c.content || {}).parts || []).filter(x => !x.thought && x.text).map(x => x.text).join('');
+  const src = (((c.groundingMetadata || {}).groundingChunks) || []).map(x => x.web).filter(Boolean).map(w => ({ t: w.title || w.uri, u: w.uri }));
+  return { text, src };
+}
+async function gaRun(g) {
+  const key = gkey(); if (!key) { A.toast('Nejdřív vlož Gemini klíč v kartě Živý trenér.'); return; }
+  if (GA.busy) return; GA.busy = { id: g.id, msg: 'Hledám kontext partie…' }; gmRender();
+  try {
+    const model = await gaModel(key), mv = g.mv;
+    const head = g.w + ' – ' + g.b + ', ' + g.event + (g.site && g.site !== '?' ? ', ' + g.site : '') + ', ' + g.year + ', výsledek ' + g.res;
+    const first = mv.slice(0, 16).map((s, i) => (i % 2 ? '' : (i / 2 + 1) + '. ') + s).join(' ');
+    let ctx = { text: '', src: [] };
+    try {
+      ctx = await gaCall(key, model, { tools: [{ google_search: {} }], contents: [{ role: 'user', parts: [{ text: 'Vyhledej informace o této šachové partii a napiš česky 2–3 krátké odstavce kontextu pro šachistu, který se z ní učí zahájení.\nPartie: ' + head + '. Začátek: ' + first + '.\nUveď, pokud to najdeš: kdy a kde se hrála, o jaký turnaj nebo zápas šlo a jak byl silný, kolo, jak na tom hráči v turnaji nebo v kariéře tehdy byli, o co šlo, a zajímavosti nebo souvislosti (co se o partii psalo, proč je známá, jak souvisí s vývojem zahájení). NIC SI NEVYMÝŠLEJ: co nenajdeš, vynech, nebo napiš, že to není známo. Nepiš odkazy ani poznámky pod čarou, piš souvislý text bez nadpisů a bez markdownu.' }] }] });
+    } catch (e) { if (e.status === 429 || e.status === 400 || e.status === 403) throw e; }
+    GA.busy.msg = 'Píšu komentář ke všem ' + mv.length + ' půltahům…'; gmRender();
+    const notes = gmNotes(g) || [], ev = g.ev;
+    const lines = mv.map((s, i) => (i + 1) + ') ' + gmLabel(i + 1, s) + ' | po tahu ' + ((ev[i + 1] > 0 ? '+' : '') + (ev[i + 1] / 10).toFixed(1)) + ' | ' + (notes[i] || '')).join('\n');
+    const prompt = 'Jsi zkušený šachový trenér a komentátor (jako v dobré šachové knize). Okomentuj česky celou partii tah po tahu pro hráče kolem 2100 Elo, který se z ní učí zahájení ' + S.op.name + '.\n' +
+      'Partie: ' + head + '.\nKontext: ' + (ctx.text || '(nenalezen)') + '\nTahy z repertoáru žáka: prvních ' + g.dev + ' půltahů.\n' +
+      'Pro každý půltah máš: číslo) tah | hodnocení Stockfishe po tahu z pohledu bílého (v pěšcích) | strojová poznámka (obsahuje i doporučení Stockfishe a značky ?!, ?, ??):\n' + lines + '\n\n' +
+      'Pravidla: Piš lidsky, jako by sis s žákem povídal: proč hráč tah zahrál, jaký sleduje plán, na co myslel, co hrozí, jaké byly alternativy a proč jsou horší nebo lepší. U rutinních tahů stačí krátká věta, u důležitých momentů (konec teorie, úder, zlom, chyby, oběti, přechod do koncovky) 2–4 věty. Konkrétní varianty uváděj jen tehdy, když vycházejí z dodaných dat (doporučení Stockfishe, skutečné tahy partie); jinak mluv o plánech a idejích. Nevymýšlej si, co si hráči mysleli doopravdy, piš „pravděpodobně“, „asi chtěl“. Tahy piš v algebraické notaci (Jf3 piš jako Nf3, tedy anglické zkratky figur, jak jsou v datech). Nepoužívej markdown.\n' +
+      'Vrať JSON: {"uvod": "2–3 věty o tom, o čem partie je a co se z ní naučit", "komentare": [{"ply": číslo půltahu, "text": "komentář"} ... pro všechny půltahy 1 až ' + mv.length + '], "zaver": "2–3 věty: hlavní poučení pro žáka"}';
+    const out = await gaCall(key, model, { contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 60000, temperature: 0.6 } });
+    let j; try { j = JSON.parse(out.text.replace(/^```json\s*|```\s*$/g, '')); } catch (e) { throw new Error('Gemini vrátil nečitelnou odpověď, zkus to znovu.'); }
+    const arr = []; (j.komentare || []).forEach(c => { const k = +c.ply; if (k >= 1 && k <= mv.length && c.text) arr[k - 1] = String(c.text); });
+    const filled = arr.filter(Boolean).length;
+    if (filled < mv.length * 0.6) throw new Error('Gemini okomentoval jen ' + filled + ' z ' + mv.length + ' půltahů, zkus to znovu.');
+    gaPut(g.id, { ctx: ctx.text, src: ctx.src.slice(0, 8), uvod: j.uvod || '', zaver: j.zaver || '', notes: arr, model, at: new Date().toISOString().slice(0, 10) });
+    GA.busy = null; A.P.gmHuman = true; A.save(); gmRender();
+  } catch (e) { GA.busy = null; gmRender(); A.toast(e.message || String(e)); }
+}
+
 function gmGo(i) { const G = GM.game; G.i = Math.max(0, Math.min(G.nodes.length - 1, i)); gmRender(); }
 function storyHtml(t) { return esc(t).replace(/\[\[(\d+)\]\]/g, (_, k) => { const G = GM.game, nd = G.nodes[+k]; return nd ? '<button class="gmv" data-k="' + k + '">' + esc(fig(gmLabel(+k, nd.san))) + '</button>' : ''; }); }
 function evalSvg(G) {
@@ -558,6 +617,8 @@ function evalSvg(G) {
 }
 function gmRender() {
   const G = GM.game, g = G.g, nd = G.nodes[G.i];
+  const ai = gaGet(g.id), human = !!(ai && A.P.gmHuman !== false), mach = gmNotes(g);
+  const NOTES = human && mach ? mach.map((x, k) => ai.notes[k] || x) : human ? ai.notes : mach;
   S.plan = { pos: nd.pos, shapes: [], last: nd.move, gm: true };
   board.set({ pos: nd.pos, orient: S.orient, last: nd.move, shapes: [], interactive: false });
   const mom = g.story.moments, momAt = {}; mom.forEach(m => momAt[m.ply] = m);
@@ -566,12 +627,16 @@ function gmRender() {
   const mv = G.nodes.slice(1).map((m, k) => (k % 2 ? '' : '<b>' + (k / 2 + 1) + '.</b> ') + '<span class="mv' + (k + 1 === G.i ? ' cur' : '') + (k + 1 <= g.dev ? ' th' : '') + (momAt[k + 1] ? ' mo' : '') + '" data-k="' + (k + 1) + '">' + esc(fig(m.san)) + '</span>').join(' ');
   $('#oPane').innerHTML = '<div class="row" style="justify-content:space-between;align-items:center;margin-bottom:4px"><button class="lnk" id="gmBack">← Seznam partií</button><span class="gmr ' + HR[g.hr][1] + '">' + HR[g.hr][0] + ' ' + esc(g.res.replace('1/2-1/2', '½–½')) + '</span></div>' +
     '<h3 class="stit" style="margin:2px 0">' + esc(g.w + ' – ' + g.b) + ', ' + esc(g.year) + '</h3><p class="small muted" style="margin:0 0 8px">' + esc(g.event + (g.site && g.site !== '?' ? ', ' + g.site : '')) + '</p>' +
+    (ai ? '<details class="gctx" open><summary><b>📜 Kontext partie</b> <span class="small muted">(napsal Gemini podle vyhledávání Google' + (ai.src && ai.src.length ? ', zdroje dole' : '') + ')</span></summary>' + (ai.ctx ? ai.ctx.split(/\n+/).filter(Boolean).map(t => '<p>' + esc(t) + '</p>').join('') : '<p class="muted">Kontext se nepodařilo dohledat.</p>') + (ai.uvod ? '<p><b>O čem partie je.</b> ' + esc(ai.uvod) + '</p>' : '') + (ai.zaver ? '<p><b>Poučení.</b> ' + esc(ai.zaver) + '</p>' : '') +
+      (ai.src && ai.src.length ? '<p class="small">Zdroje: ' + ai.src.map(x => '<a href="' + esc(x.u) + '" target="_blank" rel="noopener">' + esc(x.t) + '</a>').join(' · ') + '</p>' : '') +
+      '<p class="small"><button class="lnk" id="gaTog">' + (human ? 'Zobrazit strojové poznámky' : 'Zobrazit lidský komentář') + '</button> · <button class="lnk" id="gaRedo">Napsat znovu</button></p></details>'
+      : '<div class="gai">' + (GA.busy && GA.busy.id === g.id ? '<b>✨ ' + esc(GA.busy.msg) + '</b> <span class="small muted">Trvá to asi půl minuty až minutu.</span>' : '<button class="btn pri" id="gaGo">✨ Doplnit kontext a lidský komentář</button> <span class="small muted">Napíše Gemini s tvým klíčem: historický kontext s odkazy na zdroje a komentář ke každému tahu s úvahami a alternativami.</span>') + '</div>') +
     '<div class="gstory"><p>' + storyHtml(g.story.intro) + '</p><p><b>Zahájení.</b> ' + storyHtml(g.story.opening) + '</p>' +
     (mom.length ? '<ol class="gmom">' + mom.map(m => '<li class="' + m.kind + (cur === m ? ' on' : '') + '"><b>' + KIND[m.kind] + '.</b> ' + storyHtml(m.text) + '</li>').join('') + '</ol>' : '') +
     '<p><b>Konec.</b> ' + storyHtml(g.story.end) + '</p></div>' +
     '<div class="small muted" style="margin:6px 0 2px">Průběh podle Stockfishe (nahoře bílý, dole černý) · klikni do grafu</div>' + evalSvg(G) +
     '<div class="row" style="margin:8px 0"><button class="btn" id="gm0">⏮</button><button class="btn" id="gmP">◀</button><button class="btn" id="gmN">▶</button><button class="btn" id="gmE">⏭</button><button class="btn" id="gmD">Konec teorie</button><button class="btn" id="gmNext">▶ Další moment</button><button class="btn" id="gmTell">🎙 Vyprávěj příběh</button></div>' +
-    (gmNotes(g) ? '<div class="gnote"><b>' + (G.i ? esc(fig(gmLabel(G.i, nd.san))) : 'Výchozí pozice') + '</b> ' + (G.i ? esc(gmNotes(g)[G.i - 1] || '') : 'Klikni na ▶ a partie se začne přehrávat s komentářem ke každému tahu.') + '</div>' +
+    (NOTES ? '<div class="gnote' + (human ? ' hum' : '') + '"><b>' + (G.i ? esc(fig(gmLabel(G.i, nd.san))) : 'Výchozí pozice') + '</b> ' + (G.i ? esc(NOTES[G.i - 1] || '') : 'Klikni na ▶ a partie se začne přehrávat s komentářem ke každému tahu.') + '</div>' +
       '<details class="gfull" id="gmFull"' + (A.P.gmFull === false ? '' : ' open') + '><summary><b>Komentovaná partie</b> <span class="small muted">(všechny tahy s komentářem)</span></summary><div class="glist">' + G.nodes.slice(1).map((m, k) => '<div class="gl' + (k + 1 === G.i ? ' cur' : '') + (k + 1 <= g.dev ? ' th' : '') + (momAt[k + 1] ? ' mo' : '') + '" data-k="' + (k + 1) + '"><b>' + esc(fig(gmLabel(k + 1, m.san))) + '</b> ' + esc(gmNotes(g)[k] || '') + '</div>').join('') + '</div></details>'
       : '<div class="small muted">Načítám komentáře…</div>') +
     '<div class="moves gmoves" style="max-height:22vh;margin-top:8px">' + mv + '</div>' +
@@ -580,6 +645,9 @@ function gmRender() {
   P.querySelectorAll('[data-k]').forEach(e => e.onclick = () => gmGo(+e.dataset.k));
   $('#gmBack').onclick = () => { GM.game = null; S.plan = null; renderOpen(); };
   $('#gm0').onclick = () => gmGo(0); $('#gmP').onclick = () => gmGo(G.i - 1); $('#gmN').onclick = () => gmGo(G.i + 1); $('#gmE').onclick = () => gmGo(G.nodes.length - 1); $('#gmD').onclick = () => gmGo(g.dev);
+  if ($('#gaGo')) $('#gaGo').onclick = () => gaRun(g);
+  if ($('#gaTog')) $('#gaTog').onclick = () => { A.P.gmHuman = !human; A.save(); gmRender(); };
+  if ($('#gaRedo')) $('#gaRedo').onclick = () => { try { localStorage.removeItem('gmai:' + g.id); } catch (e) {} gaRun(g); };
   $('#gmTell').onclick = () => { if (!window.LIVE || !LIVE.ready()) { A.toast('Zapni nahoře Živého trenéra a pak klikni znovu.'); return; } LIVE.event('[Žák chce slyšet příběh partie] Vyprávěj mu jako trenér příběh partie ' + g.w + ' – ' + g.b + ' (' + g.year + '): jak se vyvíjelo zahájení, jaký plán hráli, kde se partie zlomila a proč. Postupně ho prováděj klíčovými momenty, u každého ho požádej, ať si ho na šachovnici otevře (tlačítko Další moment), a vysvětli plán, ne jen hodnocení. Data máš v get_position.', true); };
   $('#gmNext').onclick = () => { const nx = mom.find(m => m.ply > G.i); gmGo(nx ? nx.ply : G.nodes.length - 1); };
   $('#gmEv').onclick = e => { const r = e.currentTarget.getBoundingClientRect(); gmGo(Math.round((e.clientX - r.left) / r.width * (g.ev.length - 1))); };
