@@ -574,8 +574,8 @@ function gmOpen(id, ply) {
 /* ---------- human commentary and historical context for a master game: written on demand by Gemini (the user's key), context with Google Search grounding ---------- */
 const GA = { busy: null };
 const gkey = () => { try { return localStorage.getItem('gemini-key') || ''; } catch (e) { return ''; } };
-const gaGet = id => { try { return JSON.parse(localStorage.getItem('gmai:' + id) || 'null'); } catch (e) { return null; } };
-const gaPut = (id, v) => { try { localStorage.setItem('gmai:' + id, JSON.stringify(v)); } catch (e) { A.toast('Komentář se nevešel do paměti prohlížeče.'); } };
+const gaGet = id => { try { return JSON.parse(localStorage.getItem('gmweb:' + id) || 'null'); } catch (e) { return null; } };
+const gaPut = (id, v) => { try { localStorage.setItem('gmweb:' + id, JSON.stringify(v)); } catch (e) { A.toast('Komentář se nevešel do paměti prohlížeče.'); } };
 async function gaModel(key) {
   try { const m = localStorage.getItem('gemini-text-model'); if (m) return m; } catch (e) {}
   let pick = 'gemini-2.5-flash';
@@ -602,30 +602,24 @@ async function gaCall(key, model, body, retried) {
 }
 async function gaRun(g) {
   const key = gkey(); if (!key) { A.toast('Nejdřív vlož Gemini klíč v kartě Živý trenér.'); return; }
-  if (GA.busy) return; GA.busy = { id: g.id, msg: 'Hledám kontext partie…' }; gmRender();
+  if (GA.busy) return; GA.busy = { id: g.id, msg: 'Hledám na webu komentáře a kontext k partii…' }; gmRender();
   try {
     const model = await gaModel(key), mv = g.mv;
     const head = g.w + ' – ' + g.b + ', ' + g.event + (g.site && g.site !== '?' ? ', ' + g.site : '') + ', ' + g.year + ', výsledek ' + g.res;
-    const first = mv.slice(0, 16).map((s, i) => (i % 2 ? '' : (i / 2 + 1) + '. ') + s).join(' ');
-    let ctx = { text: '', src: [] };
-    try {
-      ctx = await gaCall(key, model, { tools: [{ google_search: {} }], contents: [{ role: 'user', parts: [{ text: 'Vyhledej informace o této šachové partii a napiš česky 2–3 krátké odstavce kontextu pro šachistu, který se z ní učí zahájení.\nPartie: ' + head + '. Začátek: ' + first + '.\nUveď, pokud to najdeš: kdy a kde se hrála, o jaký turnaj nebo zápas šlo a jak byl silný, kolo, jak na tom hráči v turnaji nebo v kariéře tehdy byli, o co šlo, a zajímavosti nebo souvislosti (co se o partii psalo, proč je známá, jak souvisí s vývojem zahájení). NIC SI NEVYMÝŠLEJ: co nenajdeš, vynech, nebo napiš, že to není známo. Nepiš odkazy ani poznámky pod čarou, piš souvislý text bez nadpisů a bez markdownu.' }] }] });
-    } catch (e) { if (e.status === 429 || e.status === 400 || e.status === 403) throw e; }
-    GA.busy.msg = 'Píšu komentář ke všem ' + mv.length + ' půltahům…'; gmRender();
-    const notes = gmNotes(g) || [], ev = g.ev;
-    const lines = mv.map((s, i) => (i + 1) + ') ' + gmLabel(i + 1, s) + ' | po tahu ' + ((ev[i + 1] > 0 ? '+' : '') + (ev[i + 1] / 10).toFixed(1)) + ' | ' + (notes[i] || '')).join('\n');
-    const prompt = 'Jsi zkušený šachový trenér a komentátor (jako v dobré šachové knize). Okomentuj česky celou partii tah po tahu pro hráče kolem 2100 Elo, který se z ní učí zahájení ' + S.op.name + '.\n' +
-      'Partie: ' + head + '.\nKontext: ' + (ctx.text || '(nenalezen)') + '\nTahy z repertoáru žáka: prvních ' + g.dev + ' půltahů.\n' +
-      'Pro každý půltah máš: číslo) tah | hodnocení Stockfishe po tahu z pohledu bílého (v pěšcích) | strojová poznámka (obsahuje i doporučení Stockfishe a značky ?!, ?, ??):\n' + lines + '\n\n' +
-      'Pravidla: Piš lidsky, jako by sis s žákem povídal: proč hráč tah zahrál, jaký sleduje plán, na co myslel, co hrozí, jaké byly alternativy a proč jsou horší nebo lepší. U rutinních tahů stačí krátká věta, u důležitých momentů (konec teorie, úder, zlom, chyby, oběti, přechod do koncovky) 2–4 věty. Konkrétní varianty uváděj jen tehdy, když vycházejí z dodaných dat (doporučení Stockfishe, skutečné tahy partie); jinak mluv o plánech a idejích. Nevymýšlej si, co si hráči mysleli doopravdy, piš „pravděpodobně“, „asi chtěl“. Tahy piš v algebraické notaci (Jf3 piš jako Nf3, tedy anglické zkratky figur, jak jsou v datech). Nepoužívej markdown.\n' +
-      'Vrať JSON: {"uvod": "2–3 věty o tom, o čem partie je a co se z ní naučit", "komentare": [{"ply": číslo půltahu, "text": "komentář"} ... pro všechny půltahy 1 až ' + mv.length + '], "zaver": "2–3 věty: hlavní poučení pro žáka"}';
-    const out = await gaCall(key, model, { contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 60000, temperature: 0.6 } });
-    let j; try { j = JSON.parse(out.text.replace(/^```json\s*|```\s*$/g, '')); } catch (e) { throw new Error('Gemini vrátil nečitelnou odpověď, zkus to znovu.'); }
-    const arr = []; (j.komentare || []).forEach(c => { const k = +c.ply; if (k >= 1 && k <= mv.length && c.text) arr[k - 1] = String(c.text); });
-    const filled = arr.filter(Boolean).length;
-    if (filled < mv.length * 0.6) throw new Error('Gemini okomentoval jen ' + filled + ' z ' + mv.length + ' půltahů, zkus to znovu.');
-    gaPut(g.id, { ctx: ctx.text, src: ctx.src.slice(0, 8), uvod: j.uvod || '', zaver: j.zaver || '', notes: arr, model, at: new Date().toISOString().slice(0, 10) });
-    GA.busy = null; A.P.gmHuman = true; A.save(); gmRender();
+    const moves = mv.map((s, i) => (i % 2 ? '' : (i / 2 + 1) + '. ') + s).join(' ');
+    const prompt = 'Vyhledej na webu tuto šachovou partii a PUBLIKOVANÉ komentáře k ní (komentované partie v knihách a turnajových sbornících, články, chessgames.com, Wikipedie, šachové weby).\nPartie: ' + head + '.\nTahy: ' + moves + '\n\n' +
+      'Úkol: 1) kontext partie: kdy a kde se hrála, turnaj nebo zápas, kolo, stav turnaje, situace a forma hráčů, zajímavosti; 2) co ke konkrétním tahům napsali skuteční komentátoři (kdo, kde). ' +
+      'PRAVIDLA: Používej JEN to, co jsi skutečně našel ve zdrojích. Nic si nevymýšlej a nepiš vlastní rozbor tahů. Komentáře převyprávěj stručně vlastními slovy česky (necituj dlouhé pasáže) a u každého uveď, čí je (např. „Steinitz v International Chess Magazine“). Když ke tahům komentáře nenajdeš, nech seznam prázdný. Když něco z kontextu nevíš, vynech to. Tahy piš anglickou notací jako v zadání.\n' +
+      'Odpověz POUZE jedním JSON objektem bez dalšího textu: {"kontext": "2–3 odstavce, oddělené \\n", "komentatori": ["kdo partii komentoval a kde"], "tahy": [{"ply": číslo půltahu (1 = první tah bílého), "tah": "SAN", "kdo": "komentátor", "text": "co k tahu napsal"}]}';
+    const out = await gaCall(key, model, { tools: [{ google_search: {} }], contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { temperature: 0.2 } });
+    const m = out.text.match(/\{[\s\S]*\}/); let j = null; try { j = m && JSON.parse(m[0]); } catch (e) {}
+    if (!j) throw new Error('Gemini vrátil nečitelnou odpověď, zkus to znovu.');
+    const notes = [];
+    (j.tahy || []).forEach(c => { let k = +c.ply; if (c.tah && !(k >= 1 && k <= mv.length && mv[k - 1] === String(c.tah).replace(/[!?]+$/, ''))) { const cand = mv.map((x, i) => i + 1).filter(i => mv[i - 1] === String(c.tah).replace(/[!?]+$/, '')); k = cand.sort((a, b) => Math.abs(a - c.ply) - Math.abs(b - c.ply))[0]; }
+      if (k >= 1 && k <= mv.length && c.text) notes[k - 1] = (notes[k - 1] ? notes[k - 1] + ' ' : '') + '📚 ' + (c.kdo ? c.kdo + ': ' : '') + String(c.text); });
+    gaPut(g.id, { ctx: String(j.kontext || ''), who: (j.komentatori || []).map(String).slice(0, 6), src: out.src.slice(0, 10), notes, model, at: new Date().toISOString().slice(0, 10) });
+    GA.busy = null; gmRender();
+    if (!notes.filter(Boolean).length) A.toast('Komentáře k jednotlivým tahům se na webu nenašly. Zůstávají poznámky ze Stockfishe.');
   } catch (e) { GA.busy = null; gmRender(); A.toast(e.message || String(e)); }
 }
 
@@ -746,7 +740,7 @@ function gmCinTick(G) {
   const named = note && (/^O-O/.test(san) ? /rošád/i.test(note) : dest && note.toLowerCase().includes(dest));
   if (c.read && (c.on || mo)) gmSay((named ? '' : gmLabel(G.i, san) + '. ') + (note || '') + (mo ? ' ' + mo.text.replace(/\[\[\d+\]\]/g, '') : ''), next); else next();
 }
-function gmNotesCur(G) { const ai = gaGet(G.g.id), mach = gmNotes(G.g); return ai && A.P.gmHuman !== false ? (mach ? mach.map((x, k) => ai.notes[k] || x) : ai.notes) : mach; }
+function gmNotesCur(G) { const ai = gaGet(G.g.id), mach = gmNotes(G.g); return ai ? (mach ? mach.map((x, k) => ai.notes[k] ? ai.notes[k] + ' · ' + x : x) : ai.notes) : mach; }
 function gameOfDay() {
   if (!GAMES2.length) return null;
   const d = gmDone(), pool = GAMES2.filter(g => !(d[g.id] && (d[g.id].seen || d[g.id].guess))), L = pool.length ? pool : GAMES2;
@@ -776,8 +770,8 @@ function evalSvg(G) {
 }
 function gmRender() {
   const G = GM.game, g = G.g, nd = G.nodes[G.i], cu = gmCur(G), GS = G.mode === 'guess', CIN = G.mode === 'cinema';
-  const ai = gaGet(g.id), human = !!(ai && A.P.gmHuman !== false), mach = gmNotes(g);
-  const NOTES = human && mach ? mach.map((x, k) => ai.notes[k] || x) : human ? ai.notes : mach;
+  const ai = gaGet(g.id), human = !!(ai && ai.notes && ai.notes[G.i - 1]), mach = gmNotes(g);
+  const NOTES = gmNotesCur(G);
   S.plan = { pos: cu.pos, shapes: [], last: cu.move, gm: true };
   let shp = G.var || GS ? [] : gmShapes(G);
   if (G.quiz) { shp = []; if (G.quiz.reveal) { const mm = C.parseSan(nd.pos, G.quiz.ans[0]); if (mm) shp = [{ type: 'arrow', from: mm.from, to: mm.to, color: 'g' }]; } }
@@ -814,10 +808,12 @@ function gmRender() {
   const mv = G.nodes.slice(1, GS && !G.gs.end ? G.i + 1 : undefined).map((m, k) => (k % 2 ? '' : '<b>' + (k / 2 + 1) + '.</b> ') + '<span class="mv' + (k + 1 === G.i ? ' cur' : '') + (k + 1 <= g.dev ? ' th' : '') + (momAt[k + 1] ? ' mo' : '') + '" data-k="' + (k + 1) + '">' + esc(fig(m.san)) + '</span>').join(' ');
   $('#oPane').innerHTML = '<div class="row" style="justify-content:space-between;align-items:center;margin-bottom:4px"><button class="lnk" id="gmBack">← Seznam partií</button><span class="gmr ' + HR[g.hr][1] + '">' + HR[g.hr][0] + ' ' + esc(g.res.replace('1/2-1/2', '½–½')) + '</span></div>' +
     '<h3 class="stit" style="margin:2px 0">' + esc(g.w + ' – ' + g.b) + ', ' + esc(g.year) + '</h3><p class="small muted" style="margin:0 0 8px">' + esc(g.event + (g.site && g.site !== '?' ? ', ' + g.site : '')) + '</p>' + modeBar + (GS || CIN ? panel : '') +
-    (ai ? '<details class="gctx" open><summary><b>📜 Kontext partie</b> <span class="small muted">(napsal Gemini podle vyhledávání Google' + (ai.src && ai.src.length ? ', zdroje dole' : '') + ')</span></summary>' + (ai.ctx ? ai.ctx.split(/\n+/).filter(Boolean).map(t => '<p>' + esc(t) + '</p>').join('') : '<p class="muted">Kontext se nepodařilo dohledat.</p>') + (ai.uvod ? '<p><b>O čem partie je.</b> ' + esc(ai.uvod) + '</p>' : '') + (ai.zaver ? '<p><b>Poučení.</b> ' + esc(ai.zaver) + '</p>' : '') +
+    (ai ? '<details class="gctx" open><summary><b>📜 Kontext a komentáře z webu</b> <span class="small muted">(dohledáno vyhledáváním Google, převyprávěl Gemini)</span></summary>' + (ai.ctx ? ai.ctx.split(/\n+/).filter(Boolean).map(t => '<p>' + esc(t) + '</p>').join('') : '<p class="muted">Kontext se nepodařilo dohledat.</p>') +
+      '<p>' + (ai.notes && ai.notes.filter(Boolean).length ? '📚 Publikované komentáře k ' + ai.notes.filter(Boolean).length + (ai.notes.filter(Boolean).length === 1 ? ' tahu' : ' tahům') + ' jsou v komentované partii níže' + (ai.who && ai.who.length ? ' (' + esc(ai.who.join('; ')) + ')' : '') + '. Ostatní poznámky jsou ze Stockfishe.' : 'Komentáře k jednotlivým tahům se na webu nenašly, poznámky u tahů jsou ze Stockfishe.') + '</p>' +
       (ai.src && ai.src.length ? '<p class="small">Zdroje: ' + ai.src.map(x => '<a href="' + esc(x.u) + '" target="_blank" rel="noopener">' + esc(x.t) + '</a>').join(' · ') + '</p>' : '') +
-      '<p class="small"><button class="lnk" id="gaTog">' + (human ? 'Zobrazit strojové poznámky' : 'Zobrazit lidský komentář') + '</button> · <button class="lnk" id="gaRedo">Napsat znovu</button></p></details>'
-      : '<div class="gai">' + (GA.busy && GA.busy.id === g.id ? '<b>✨ ' + esc(GA.busy.msg) + '</b> <span class="small muted">Trvá to asi půl minuty až minutu.</span>' : '<button class="btn pri" id="gaGo">✨ Doplnit kontext a lidský komentář</button> <span class="small muted">Napíše Gemini s tvým klíčem: historický kontext s odkazy na zdroje a komentář ke každému tahu s úvahami a alternativami.</span>') + '</div>') +
+      '<p class="small"><button class="lnk" id="gaRedo">Hledat znovu</button></p></details>'
+      : '<div class="gai">' + (GA.busy && GA.busy.id === g.id ? '<b>🔎 ' + esc(GA.busy.msg) + '</b> <span class="small muted">Trvá to asi půl minuty.</span>' : '<button class="btn pri" id="gaGo">🔎 Dohledat komentáře a kontext na webu</button> <span class="small muted">Gemini s tvým klíčem vyhledá na Googlu publikované komentáře k partii a její historii, se zdroji. Nic nedomýšlí.</span>') + '</div>') +
+    '<p class="small" style="margin:4px 0 8px">Komentáře jinde: <a href="https://www.chessgames.com/perl/ezsearch.pl?search=' + encodeURIComponent(g.w + ' ' + g.b + ' ' + g.year) + '" target="_blank" rel="noopener">chessgames.com</a> · <a href="https://www.google.com/search?q=' + encodeURIComponent(g.w + ' ' + g.b + ' ' + g.year + ' annotated game') + '" target="_blank" rel="noopener">Google</a></p>' +
     (GS ? '' : '<div class="gstory"><p>' + storyHtml(g.story.intro) + '</p><p><b>Zahájení.</b> ' + storyHtml(g.story.opening) + '</p>' +
     (mom.length ? '<ol class="gmom">' + mom.map(m => '<li class="' + m.kind + (cur === m ? ' on' : '') + '"><b>' + KIND[m.kind] + '.</b> ' + storyHtml(m.text) + '</li>').join('') + '</ol>' : '') +
     '<p><b>Konec.</b> ' + storyHtml(g.story.end) + '</p></div>' +
@@ -856,8 +852,7 @@ function gmRender() {
   if ($('#cinRead')) $('#cinRead').onchange = e => { G.cin.read = A.P.gmRead = e.target.checked; A.save(); if (!e.target.checked) try { speechSynthesis.cancel(); } catch (x) {} gmRender(); };
   if ($('#gmArr')) $('#gmArr').onchange = e => { A.P.gmArrows = e.target.checked; A.save(); gmRender(); };
   if ($('#gaGo')) $('#gaGo').onclick = () => gaRun(g);
-  if ($('#gaTog')) $('#gaTog').onclick = () => { A.P.gmHuman = !human; A.save(); gmRender(); };
-  if ($('#gaRedo')) $('#gaRedo').onclick = () => { try { localStorage.removeItem('gmai:' + g.id); } catch (e) {} gaRun(g); };
+  if ($('#gaRedo')) $('#gaRedo').onclick = () => { try { localStorage.removeItem('gmweb:' + g.id); } catch (e) {} gaRun(g); };
   if ($('#gmTell')) $('#gmTell').onclick = () => { if (!window.LIVE || !LIVE.ready()) { A.toast('Zapni nahoře Živého trenéra a pak klikni znovu.'); return; } LIVE.event('[Žák chce slyšet příběh partie] Vyprávěj mu jako trenér příběh partie ' + g.w + ' – ' + g.b + ' (' + g.year + '): jak se vyvíjelo zahájení, jaký plán hráli, kde se partie zlomila a proč. Postupně ho prováděj klíčovými momenty, u každého ho požádej, ať si ho na šachovnici otevře (tlačítko Další moment), a vysvětli plán, ne jen hodnocení. Data máš v get_position.', true); };
   if ($('#gmNext')) $('#gmNext').onclick = () => { const nx = mom.find(m => m.ply > G.i); gmGo(nx ? nx.ply : G.nodes.length - 1); };
   if ($('#gmEv')) $('#gmEv').onclick = e => { const r = e.currentTarget.getBoundingClientRect(); gmGo(Math.round((e.clientX - r.left) / r.width * (g.ev.length - 1))); };
