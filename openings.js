@@ -525,7 +525,7 @@ function gamesFor(o, n) {
 }
 const HR = { win: ['Výhra', 'w'], draw: ['Remíza', 'd'], loss: ['Prohra', 'l'] };
 function gmLabel(ply, san) { return (ply % 2 ? ((ply + 1) / 2) + '.' : (ply / 2) + '…') + san; }
-function gmBadge(g) { const d = (A.P.gmDone || {})[g.id]; if (!d) return ''; return ' <span class="gbadge">' + (d.seen ? '✓ přehraná' : '') + (d.guess != null ? (d.seen ? ' · ' : '') + '🎯 ' + d.guess + ' %' : '') + '</span>'; }
+function gmBadge(g) { const d = (A.P.gmDone || {})[g.id], wb = (window.WEB_NOTES || {})[g.id] ? ' <span class="gbadge" title="Komentáře z publikovaných zdrojů">📚 komentovaná</span>' : ''; if (!d) return wb; return ' <span class="gbadge">' + (d.seen ? '✓ přehraná' : '') + (d.guess != null ? (d.seen ? ' · ' : '') + '🎯 ' + d.guess + ' %' : '') + '</span>' + wb; }
 function renderGames() {
   const o = S.op, n = S.node || o.root, list = gamesFor(o, n), here = n.ply ? label(n.ply, n.san) : '';
   const groups = {}; list.forEach(g => { const k = g.bn || 'Ostatní'; (groups[k] = groups[k] || []).push(g); });
@@ -740,7 +740,12 @@ function gmCinTick(G) {
   const named = note && (/^O-O/.test(san) ? /rošád/i.test(note) : dest && note.toLowerCase().includes(dest));
   if (c.read && (c.on || mo)) gmSay((named ? '' : gmLabel(G.i, san) + '. ') + (note || '') + (mo ? ' ' + mo.text.replace(/\[\[\d+\]\]/g, '') : ''), next); else next();
 }
-function gmNotesCur(G) { const ai = gaGet(G.g.id), mach = gmNotes(G.g); return ai ? (mach ? mach.map((x, k) => ai.notes[k] ? ai.notes[k] + ' · ' + x : x) : ai.notes) : mach; }
+function gmNotesCur(G) {
+  const ai = gaGet(G.g.id), w = (window.WEB_NOTES || {})[G.g.id], mach = gmNotes(G.g); if (!mach && !ai && !w) return null;
+  const n = G.nodes.length - 1, out = [];
+  for (let k = 0; k < n; k++) { const parts = []; if (w && w.n[k + 1]) parts.push('📚 ' + w.n[k + 1]); if (ai && ai.notes && ai.notes[k]) parts.push(ai.notes[k]); if (mach && mach[k]) parts.push(mach[k]); out.push(parts.join(' · ')); }
+  return out;
+}
 function gameOfDay() {
   if (!GAMES2.length) return null;
   const d = gmDone(), pool = GAMES2.filter(g => !(d[g.id] && (d[g.id].seen || d[g.id].guess))), L = pool.length ? pool : GAMES2;
@@ -770,7 +775,7 @@ function evalSvg(G) {
 }
 function gmRender() {
   const G = GM.game, g = G.g, nd = G.nodes[G.i], cu = gmCur(G), GS = G.mode === 'guess', CIN = G.mode === 'cinema';
-  const ai = gaGet(g.id), human = !!(ai && ai.notes && ai.notes[G.i - 1]), mach = gmNotes(g);
+  const ai = gaGet(g.id), WN = (window.WEB_NOTES || {})[g.id], human = !!((ai && ai.notes && ai.notes[G.i - 1]) || (WN && WN.n[G.i])), mach = gmNotes(g);
   const NOTES = gmNotesCur(G);
   S.plan = { pos: cu.pos, shapes: [], last: cu.move, gm: true };
   let shp = G.var || GS ? [] : gmShapes(G);
@@ -808,6 +813,8 @@ function gmRender() {
   const mv = G.nodes.slice(1, GS && !G.gs.end ? G.i + 1 : undefined).map((m, k) => (k % 2 ? '' : '<b>' + (k / 2 + 1) + '.</b> ') + '<span class="mv' + (k + 1 === G.i ? ' cur' : '') + (k + 1 <= g.dev ? ' th' : '') + (momAt[k + 1] ? ' mo' : '') + '" data-k="' + (k + 1) + '">' + esc(fig(m.san)) + '</span>').join(' ');
   $('#oPane').innerHTML = '<div class="row" style="justify-content:space-between;align-items:center;margin-bottom:4px"><button class="lnk" id="gmBack">← Seznam partií</button><span class="gmr ' + HR[g.hr][1] + '">' + HR[g.hr][0] + ' ' + esc(g.res.replace('1/2-1/2', '½–½')) + '</span></div>' +
     '<h3 class="stit" style="margin:2px 0">' + esc(g.w + ' – ' + g.b) + ', ' + esc(g.year) + '</h3><p class="small muted" style="margin:0 0 8px">' + esc(g.event + (g.site && g.site !== '?' ? ', ' + g.site : '')) + '</p>' + modeBar + (GS || CIN ? panel : '') +
+    (WN ? '<details class="gctx" open><summary><b>📚 Komentáře z publikovaných zdrojů</b> <span class="small muted">(' + esc(WN.who) + ')</span></summary>' + (WN.ctx || '').split(/\n+/).filter(Boolean).map(t => '<p>' + esc(t) + '</p>').join('') +
+      '<p class="small muted">Komentáře u ' + Object.keys(WN.n).length + ' tahů jsou stručně převyprávěné česky a označené 📚. Celé znění najdeš ve zdroji.</p><p class="small">Zdroje: ' + WN.src.map(x => '<a href="' + esc(x.u) + '" target="_blank" rel="noopener">' + esc(x.t) + '</a>').join(' · ') + '</p></details>' : '') +
     (ai ? '<details class="gctx" open><summary><b>📜 Kontext a komentáře z webu</b> <span class="small muted">(dohledáno vyhledáváním Google, převyprávěl Gemini)</span></summary>' + (ai.ctx ? ai.ctx.split(/\n+/).filter(Boolean).map(t => '<p>' + esc(t) + '</p>').join('') : '<p class="muted">Kontext se nepodařilo dohledat.</p>') +
       '<p>' + (ai.notes && ai.notes.filter(Boolean).length ? '📚 Publikované komentáře k ' + ai.notes.filter(Boolean).length + (ai.notes.filter(Boolean).length === 1 ? ' tahu' : ' tahům') + ' jsou v komentované partii níže' + (ai.who && ai.who.length ? ' (' + esc(ai.who.join('; ')) + ')' : '') + '. Ostatní poznámky jsou ze Stockfishe.' : 'Komentáře k jednotlivým tahům se na webu nenašly, poznámky u tahů jsou ze Stockfishe.') + '</p>' +
       (ai.src && ai.src.length ? '<p class="small">Zdroje: ' + ai.src.map(x => '<a href="' + esc(x.u) + '" target="_blank" rel="noopener">' + esc(x.t) + '</a>').join(' · ') + '</p>' : '') +
