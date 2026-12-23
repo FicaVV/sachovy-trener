@@ -150,5 +150,108 @@ window.WEB_NOTES = {
 "93": "Ramirez: pro Ananda je tady těžké najít rozumný tah.",
 "101": "Ramirez dává vykřičník: rozhodující pokračování."
 }
+},
+"g4024": {
+"who": "Carlsen a Nakamura po partii, ChessVibes / Chess.com 2011",
+"src": [
+{
+"t": "Chess.com: Three winners in third round London, Carlsen leads",
+"u": "https://www.chess.com/news/view/three-winners-in-third-round-london-carlsen-leads"
+},
+{
+"t": "ChessBase: London Classic R3",
+"u": "https://en.chessbase.com/newsroom/post/london-claic-r3-carlsen-beats-nakamura-mcshane-is-second?page=0"
+}
+],
+"ctx": "3. kolo London Chess Classic, 5. prosince 2011. Největší souboj kola: oba měli 1,5 ze 2. Pro Nakamuru byl Carlsen „Angstgegner“, nepříjemný soupeř, se kterým se mu nedařilo. Carlsen po partii řekl, že černý stál v pořádku, ale za bílé se pozice hrála mnohem snáz. Výhrou se ujal samostatného vedení.",
+"n": {
+"22": "Nakamura po partii: tohle mohla být chyba, zpětně bylo 11…d5 asi mnohem lepší, a sám neví, proč ho nezahrál.",
+"23": "Carlsen byl rád, že tenhle tah stihl: později může zahrát d4 a braní na e3 je pro černého po …h6 méně lákavé.",
+"24": "Novinka. Dříve se hrálo 12…Rfe8.",
+"31": "Carlsen chtěl hrát 16.d4, ale to nevychází kvůli 16…exd4 17.Bxd4 Nxe4.",
+"42": "Nakamura řekl, že hrál intuitivně a plán mu nepřišel špatný.",
+"46": "Komentátor uvádí jako lepší pokus 23…Bd7, podle Carlsena.",
+"58": "Nakamura po partii: měl hrát 29…Ra8, aby po 30.h4 Qa5 měl protihru.",
+"68": "Pochybný tah. Podle Carlsena 34…Qg6 držel černého ve hře.",
+"81": "Carlsen: po oběti kvality je klíčové, že se za bílého hraje snáz."
+}
+},
+"g1191": {
+"who": "Komentář ChessBase, 2009",
+"src": [
+{
+"t": "ChessBase: Kramnik wins Tal Memorial 2009",
+"u": "https://en.chessbase.com/post/kramnik-wins-tal-memorial-2009-carlsen-number-one"
+},
+{
+"t": "TWIC: Tal Memorial 2009",
+"u": "https://theweekinchess.com/chessnews/events/tal-memorial-2009"
+}
+],
+"ctx": "Poslední, 9. kolo Memoriálu Michaila Tala v Moskvě, 14. listopadu 2009, turnaje, který vyhrál Kramnik. Úřadující mistr světa Anand dovolil Aronianovi podle ChessBase „technický knokaut“ ve 25. tahu.",
+"n": {
+"19": "Tah vypadá přirozeně, ale podle komentátora bylo možná lepší udržet střed tahem 10.f4.",
+"23": "Podle komentátora pramení potíže bílého právě z tohoto tahu. Lepší bylo 12.Bc2 nebo 12.O-O. Černý už stojí výborně.",
+"41": "Zoufalství, které se podle komentátora častěji vidí v online bleskovkách. Bílý prohrává."
+}
+},
+"g1231": {
+"who": "Reportáže ChessBase (A. Ramirez) a ChessDailyNews, 2012",
+"src": [
+{
+"t": "ChessBase: LCC R3",
+"u": "https://en.chessbase.com/post/lcc-r3-adams-wins-and-carlsen-narrowly-escapes-kramnik"
+},
+{
+"t": "ChessDailyNews: Anand plays draw with Aronian",
+"u": "https://chessdailynews.com/?p=13207"
+}
+],
+"ctx": "3. kolo London Chess Classic, prosinec 2012. Aronian prohrál obě předchozí partie a byl pod velkým tlakem. Anand marně hledal první vítězství v klasické partii od zápasu o titul v květnu. Podle Ramireze bylo Aronianovo zahájení velmi sporné a brzy ztratil pěšce. Anand stál slibně, ale obranu neprolomil a Aronian se přeskupil k remíze, což podle Ramireze není způsob, jakým chce kdokoli hrát s bílými.",
+"n": {}
+},
+"g4021": {
+"who": "Komentář v reportáži Chess.com, 2011",
+"src": [
+{
+"t": "Chess.com: Masters Final R5 – leader Ivanchuk loses to Carlsen",
+"u": "https://www.chess.com/news/view/masters-final-r5-leader-ivanchuk-loses-to-carlsen-nakamura-beats-vallejo"
+}
+],
+"ctx": "5. kolo finále Grand Slam Masters 2011 (první polovina v São Paulu, druhá v Bilbau). Ivančuk do té doby v turnaji vedl. Carlsen ho porazil a podle reportáže napsal, že mu na kvalitě partie po výhře nad Ivančukem vůbec nezáleží. Po kole měl Ivančuk 10 bodů (fotbalové bodování), Nakamura 7 a Carlsen 6.",
+"n": {
+"2": "Podle komentátora je francouzská obrana u Carlsena vzácná: jediná další jeho klasická partie s ní v databázi je Karjakin – Carlsen, Wijk aan Zee 2010.",
+"15": "Komentátor: tady se tenhle tah skoro nikdy nehraje.",
+"18": "Nový tah.",
+"43": "Podle komentátora se během několika tahů ukáže, že tohle vyhovuje černému.",
+"73": "Komentátor: začátek špatného plánu.",
+"77": "Chyba. Poslední šancí bílého bylo podle komentátora 39.b6."
+}
+},
+"g9731": {
+"who": "Zenón Franco, ABC Color (Torneos memorables: Linares 2001)",
+"src": [
+{
+"t": "ABC Color: Zenón Franco – Linares 2001",
+"u": "https://www.abc.com.py/deportes/polideportivo/2024/03/06/ajedrez-por-zenon-franco-torneos-memorables-13-linares-2001/"
+}
+],
+"ctx": "Turnaj v Linares, 22. února až 6. března 2001. 116. vzájemná partie Kasparova s Karpovem, odehraná v 5. kole. Kasparov po ní vedl samostatně se 3,5 bodu a turnaj nakonec vyhrál se 7,5 z 10 před Širovem a Griščukem. Kasparov k partii řekl, že už ze zahájení dokázal soupeři postavit vážné problémy.",
+"n": {}
+},
+"g11319": {
+"who": "ChessBase (série New York 1924) a Sam Copeland, Chess.com",
+"src": [
+{
+"t": "ChessBase: New York 1924, Round 16 – Dr. Lasker beats Reti",
+"u": "https://en.chessbase.com/post/new-york-1924-round-16-dr-lasker-beats-reti"
+},
+{
+"t": "Chess.com: Lasker's Greatest Tournament Victory?!",
+"u": "https://chess.com/blog/SamCopeland/laskers-greatest-tournament-victory-best-of-the-20s-reti-vs-lasker-1924"
+}
+],
+"ctx": "16. kolo slavného turnaje New York 1924. Lasker prohrál ve 14. kole s Capablancou a v 15. kole měl volno. Touto výhrou se dostal na 10,5 ze 14 a vrátil se do samostatného vedení před Capablancu (10), Aljechina (9) a Rétiho (8). Turnaj nakonec vyhrál o 1,5 bodu před Capablancou. Réti v 5. kole porazil Capablancu, první porážka mistra světa v turnaji po osmi letech. Podle Copelanda bylo Rétiho zahájení velkým úspěchem, ale Réti se příliš dlouho držel hypermoderních zásad a podcenil sílu průlomu e4. Lasker pak dvojicí střelců a věží v závěru partii otočil.",
+"n": {}
 }
 };
